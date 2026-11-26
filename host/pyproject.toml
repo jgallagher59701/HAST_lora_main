@@ -18,6 +18,9 @@ dev = [
     "duckdb==2.0.1",
 ]
 
+[project.scripts]
+hast-forward = "hast_ingest.forward_cli:main"
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"

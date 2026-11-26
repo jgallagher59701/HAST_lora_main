@@ -1,0 +1,66 @@
+# HAST host tooling
+
+Python that runs on a computer connected to the main node, plus the code shared
+with the cloud ingest function. `PyNodeLog.py` at the repo root (FR-015) is
+separate and unchanged.
+
+| Module | What it does |
+|---|---|
+| `hast_ingest/record.py` | Record schema version 1 and validation (ADR-001) |
+| `hast_ingest/naming.py` | Object keys and prefixes (ADR-002) |
+| `hast_ingest/parser.py` | Turns the main node's `Data:` serial lines into records |
+| `hast_ingest/store.py` | Provider-neutral object-store interface and an in-memory store (IC-010) |
+| `hast_ingest/s3_store.py` | AWS S3 adapter; the only module that imports `boto3` |
+| `hast_ingest/spool.py` | On-disk queue of records waiting to be sent |
+| `hast_ingest/uplink.py` | HTTPS client for the ingest endpoint |
+| `hast_ingest/forwarder.py` | Spool-and-send logic with backoff |
+| `hast_ingest/forward_cli.py` | The `hast-forward` command |
+
+`record`, `naming`, `parser` and `store` use only the standard library, because
+the cloud function bundles them.
+
+## Setup
+
+From the repo root:
+
+```bash
+python3.11 -m venv .venv
+```
+
+```bash
+.venv/bin/pip install -e "host[dev,read]"
+```
+
+```bash
+cd host && ../.venv/bin/pytest
+```
+
+## Forwarding readings (`hast-forward`)
+
+1. Deploy the cloud side and get an endpoint and token (`cloud/README.md`).
+2. Copy `forwarder.example.toml` to `forwarder.toml` (git-ignored) and fill in
+   the serial port, endpoint and token.
+3. Run it from `host/`, with the main node plugged in:
+
+```bash
+../.venv/bin/hast-forward forwarder.toml
+```
+
+It echoes every serial line, like `PyNodeLog.py`. Each `Data:` line becomes a
+record in `spool/pending/` and is sent to the endpoint. What happens next
+depends on the endpoint's answer:
+
+| Answer | Forwarder action |
+|---|---|
+| 201 or 200 | Record deleted from the spool (a duplicate counts as stored) |
+| 400 | Record moved to `spool/rejected/` for inspection; never retried |
+| 401 | Record kept; waits 5 minutes before trying again (check the token) |
+| 5xx, no network | Record kept; retries after 5 s, doubling up to 5 minutes |
+
+If the serial port disappears, the forwarder keeps retrying the port every 5 s.
+Stopping and restarting it is safe: it resumes from `spool/pending/`, and any
+record sent twice is stored once (NFR-013). It logs a status line with counters
+every 10 minutes.
+
+The forwarder sends only what it sees while it's running. Readings that arrive
+while it's stopped are still on the main node's SD card, but aren't forwarded.

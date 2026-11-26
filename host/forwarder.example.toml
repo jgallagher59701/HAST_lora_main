@@ -1,0 +1,14 @@
+# Copy to forwarder.toml (git-ignored) and fill in real values.
+
+# Main node's USB serial port (macOS example; see `ls /dev/tty.usbmodem*`)
+serial_port = "/dev/tty.usbmodem112301"
+baud = 115200
+
+# Ingest endpoint printed by cloud/scripts/deploy-function.sh
+endpoint = "https://<id>.lambda-url.<region>.on.aws/"
+
+# Shared secret printed by cloud/scripts/set-token.sh
+token = "<token>"
+
+# Where readings wait until the endpoint has stored them
+spool_dir = "spool"
