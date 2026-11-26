@@ -1,0 +1,36 @@
+[project]
+name = "hast-ingest"
+version = "0.1.0"
+description = "HAST host tooling: parse main-node serial output and forward readings to the cloud ingest endpoint"
+requires-python = ">=3.11"
+dependencies = [
+    "pyserial==3.5",
+]
+
+[project.optional-dependencies]
+read = [
+    "boto3==1.44.12",
+]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "moto[s3]==5.2.6",
+    "duckdb==2.0.1",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["hast_ingest"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
