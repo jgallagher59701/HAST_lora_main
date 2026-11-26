@@ -2,7 +2,7 @@
 
 **Requirements:** FR-017, FR-018, NFR-010, NFR-012, NFR-013, UC-003 (all `Proposed`)
 **Constraints:** IC-010 (primary); IC-001, IC-002, IC-005, IC-006, IC-007, IC-009 (checked)
-**Status:** Draft
+**Status:** In Progress
 **Created:** 2026-11-26
 
 > Note: `plans/_template-plan.md`, which `/plan-feature` names as this plan's
@@ -291,3 +291,20 @@ Resolved 2026-11-26:
 - 2026-11-26 — Revised after review: NFR-013 replaces NFR-011; added Phase 1
   (site ID) and the UTC-time dependency; infrastructure set to CLI scripts;
   Python conventions added to `CLAUDE.md`.
+- 2026-11-26 — Phases 0-5 implemented, one commit each (b69ccd4, 9bcbf7f, 2269dbd,
+  dab65d8, a5d98e7, 2e81fde). 66 host and 20 cloud pytest tests pass; ruff clean.
+  Feather build succeeds. Notes:
+  - ADR-001 and ADR-002 are `Proposed`, awaiting review (Phase 0 exit).
+  - Nothing has been deployed. The cloud scripts have only been syntax-checked;
+    the Phase 3 and 5 exits that need the real bucket are left for the first
+    deploy (`smoke-test.sh`, `check-reader-access.sh`). `cloud/README.md` lists
+    two things moto can't confirm: S3 answering a duplicate conditional write
+    with 412 when the role lacks `GetObject`, and the function-URL permission
+    statements AWS currently requires.
+  - The serial fixture is constructed from the firmware format strings; add
+    real captures.
+  - Pre-existing, unrelated to this plan: `pio test -e native` fails to build
+    (`test_build_src = yes` pulls Arduino headers into the native build), and
+    `pio check` fails because cppcheck can't parse the SAMD framework's `sam.h`.
+    Both fail identically before and after Phase 1.
+  - Phase 6 (hardware) is next, after the UTC time-setter work.
