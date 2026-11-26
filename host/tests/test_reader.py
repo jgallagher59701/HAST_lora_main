@@ -1,0 +1,186 @@
+"""UC-003 acceptance tests for reading stored readings (FR-018, NFR-013).
+
+Run against the in-memory store and moto's mock S3. Access-control checks against the
+real bucket are in cloud/scripts/check-reader-access.sh (NFR-012).
+"""
+
+import io
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import boto3
+import pytest
+from moto import mock_aws
+
+from hast_ingest.naming import object_key
+from hast_ingest.read_cli import write_records
+from hast_ingest.reader import find_readings, select_keys
+from hast_ingest.record import from_dict
+from hast_ingest.s3_store import S3Store
+from hast_ingest.store import MemoryStore
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
+import query_duckdb  # noqa: E402
+
+DAY1 = 1795702991  # 2026-11-26T14:23:11Z
+DAY2 = DAY1 + 86400  # 2026-11-27
+
+
+def make(site="lab", node=3, message=1, time=DAY1):
+    record, problems = from_dict(
+        {
+            "schema": 1,
+            "site": site,
+            "node": node,
+            "message": message,
+            "time": time,
+            "battery_v": 4.12,
+            "last_tx_duration_ms": 287,
+            "temp_c": 18.75,
+            "humidity_pct": 43.1,
+            "status": 0,
+            "received_at": "2026-11-26T14:23:12Z",
+        }
+    )
+    assert problems == []
+    return record
+
+
+def store_all(store, records):
+    for record in records:
+        store.put_if_absent(object_key(record), record.to_json().encode(), "application/json")
+
+
+@pytest.fixture
+def populated():
+    store = MemoryStore()
+    store_all(
+        store,
+        [
+            make(node=3, message=1, time=DAY1),
+            make(node=3, message=2, time=DAY1 + 900),
+            make(node=7, message=5, time=DAY1 + 60),
+            make(node=3, message=3, time=DAY2),
+            make(site="field", node=3, message=1, time=DAY1),
+        ],
+    )
+    return store
+
+
+# UC-003 main flow
+
+
+def test_select_by_site_and_date(populated):
+    records = find_readings(populated, "lab", date(2026, 11, 26), date(2026, 11, 26))
+    assert [(r.node, r.message) for r in records] == [(3, 1), (7, 5), (3, 2)]
+    assert all(r.site == "lab" for r in records)
+
+
+def test_select_by_site_date_range_and_node(populated):
+    records = find_readings(populated, "lab", date(2026, 11, 26), date(2026, 11, 27), node=3)
+    assert [r.message for r in records] == [1, 2, 3]
+
+
+def test_records_carry_every_field(populated):
+    record = find_readings(populated, "lab", date(2026, 11, 26), date(2026, 11, 26), node=7)[0]
+    assert record.to_dict() == make(node=7, message=5, time=DAY1 + 60).to_dict()
+
+
+def test_selection_lists_only_requested_prefixes():
+    class CountingStore(MemoryStore):
+        def __init__(self):
+            super().__init__()
+            self.prefixes = []
+
+        def list_keys(self, prefix):
+            self.prefixes.append(prefix)
+            return super().list_keys(prefix)
+
+    store = CountingStore()
+    list(select_keys(store, "lab", date(2026, 11, 26), date(2026, 11, 27), node=3))
+    assert store.prefixes == [
+        "readings/site=lab/date=2026-11-26/node=03/",
+        "readings/site=lab/date=2026-11-27/node=03/",
+    ]
+
+
+# UC-003 exception flows
+
+
+def test_no_match_is_empty_not_an_error(populated):
+    assert find_readings(populated, "nowhere", date(2026, 11, 26), date(2026, 11, 26)) == []
+    assert find_readings(populated, "lab", date(2026, 1, 1), date(2026, 1, 2)) == []
+
+
+def test_reading_not_yet_forwarded_is_absent_until_it_arrives(populated):
+    day = date(2026, 11, 26)
+    assert len(find_readings(populated, "lab", day, day, node=9)) == 0
+    store_all(populated, [make(node=9, message=1, time=DAY1)])
+    assert len(find_readings(populated, "lab", day, day, node=9)) == 1
+
+
+def test_resent_reading_appears_once(populated):
+    store_all(populated, [make(node=3, message=1, time=DAY1)] * 3)
+    records = find_readings(populated, "lab", date(2026, 11, 26), date(2026, 11, 26), node=3)
+    assert [r.message for r in records] == [1, 2]
+
+
+def test_reading_leaves_the_store_unchanged(populated):
+    before = dict(populated.objects)
+    find_readings(populated, "lab", date(2026, 11, 26), date(2026, 11, 27))
+    assert populated.objects == before
+
+
+def test_invalid_object_is_skipped(populated):
+    key = "readings/site=lab/date=2026-11-26/node=03/0000000001-9.json"
+    populated.objects[key] = (json.dumps({"schema": 99}).encode(), "application/json")
+    records = find_readings(populated, "lab", date(2026, 11, 26), date(2026, 11, 26), node=3)
+    assert [r.message for r in records] == [1, 2]
+
+
+# Same flows through the S3 adapter (moto)
+
+
+def test_main_flow_through_s3(monkeypatch):
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    with mock_aws():
+        client = boto3.client("s3", region_name="us-east-1")
+        client.create_bucket(Bucket="hast")
+        store = S3Store("hast", client)
+        store_all(store, [make(node=3, message=1), make(node=3, message=2, time=DAY1 + 1)])
+        store_all(store, [make(node=3, message=1)])  # re-sent
+        records = find_readings(store, "lab", date(2026, 11, 26), date(2026, 11, 26), node=3)
+        assert [r.message for r in records] == [1, 2]
+
+
+# Output formats
+
+
+def test_csv_and_jsonl_output():
+    records = [make(message=1), make(message=2, time=DAY1 + 1)]
+    out = io.StringIO()
+    assert write_records(records, "csv", out) == 2
+    lines = out.getvalue().splitlines()
+    assert lines[0].startswith("schema,site,node,message,time")
+    out = io.StringIO()
+    write_records(records, "jsonl", out)
+    assert [json.loads(line)["message"] for line in out.getvalue().splitlines()] == [1, 2]
+
+
+# An independent tool reads the same layout
+
+
+def test_duckdb_reads_the_layout(tmp_path):
+    for record in [make(node=3, message=1), make(node=3, message=2, time=DAY1 + 1), make(node=7)]:
+        path = tmp_path / object_key(record)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(record.to_json())
+    con = query_duckdb.connect(str(tmp_path))
+    rows = query_duckdb.daily_summary(con, str(tmp_path))
+    assert [(r[0], str(r[1]), r[2], r[3]) for r in rows] == [
+        ("lab", "2026-11-26", 3, 2),
+        ("lab", "2026-11-26", 7, 1),
+    ]

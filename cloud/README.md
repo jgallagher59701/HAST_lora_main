@@ -56,7 +56,8 @@ Run them in this order. Each script can be run again safely.
 | `deploy-function.sh` | Builds `build/function.zip`, creates or updates the function and its public URL, prints the endpoint | `teardown.sh` |
 | `set-token.sh` | Sets or rotates the shared secret in the function's environment and prints it | Run again to rotate |
 | `smoke-test.sh` | Posts one test record under `site=smoketest`: expects 201, then 200, then 401 for a wrong token | Object stays (write-only role) |
-| `create-reader.sh` | Read-only IAM user and access key for consumers (Phase 5) | `teardown.sh --reader` |
+| `create-reader.sh` | Read-only IAM user and access key for consumers | `teardown.sh --reader` |
+| `check-reader-access.sh` | Run with the reader's credentials: confirms it can list and get, can't add or delete, and anonymous reads fail (NFR-012) | Changes nothing if the checks pass |
 | `teardown.sh` | Deletes the function, its URL and role; with `--reader`, also the reader user | — |
 
 Example:

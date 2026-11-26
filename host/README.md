@@ -15,6 +15,9 @@ separate and unchanged.
 | `hast_ingest/uplink.py` | HTTPS client for the ingest endpoint |
 | `hast_ingest/forwarder.py` | Spool-and-send logic with backoff |
 | `hast_ingest/forward_cli.py` | The `hast-forward` command |
+| `hast_ingest/reader.py` | Selects and reads stored readings by site, date and node (FR-018) |
+| `hast_ingest/read_cli.py` | The `hast-read` command |
+| `examples/query_duckdb.py` | Queries the store with DuckDB, without any HAST code |
 
 `record`, `naming`, `parser` and `store` use only the standard library, because
 the cloud function bundles them.
@@ -64,3 +67,26 @@ every 10 minutes.
 
 The forwarder sends only what it sees while it's running. Readings that arrive
 while it's stopped are still on the main node's SD card, but aren't forwarded.
+
+## Reading stored readings (`hast-read`)
+
+Use the read-only reader credentials from `cloud/scripts/create-reader.sh`,
+stored as an AWS CLI profile:
+
+```bash
+AWS_PROFILE=hast-reader ../.venv/bin/hast-read --bucket <bucket> --site lab --from 2026-11-26 --to 2026-11-27 --node 3
+```
+
+Output is CSV by default (`--format jsonl` for JSON Lines). The record count goes
+to stderr. Dates are UTC dates of each reading's `time`. `--node` is optional.
+Only the matching date (and node) prefixes are listed, so the store is never
+scanned in full.
+
+Other software can read the store directly, because site, date and node are
+`key=value` folders. For a per-day summary with DuckDB:
+
+```bash
+AWS_PROFILE=hast-reader ../.venv/bin/python examples/query_duckdb.py s3://<bucket>
+```
+
+The first S3 query downloads DuckDB's `httpfs` and `aws` extensions.

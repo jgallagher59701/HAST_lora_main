@@ -20,6 +20,7 @@ dev = [
 
 [project.scripts]
 hast-forward = "hast_ingest.forward_cli:main"
+hast-read = "hast_ingest.read_cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]

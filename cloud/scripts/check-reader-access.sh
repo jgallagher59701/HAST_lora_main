@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Check NFR-012 on the real bucket: the reader credential can list and read
+# readings but cannot add or delete them, and anonymous access is refused.
+# Run with the reader's credentials, e.g.
+#   AWS_PROFILE=hast-reader HAST_BUCKET=<bucket> cloud/scripts/check-reader-access.sh
+# Needs at least one stored reading (run smoke-test.sh first).
+set -uo pipefail
+
+: "${HAST_BUCKET:?Set HAST_BUCKET}"
+failed=0
+ok()   { echo "ok   $1"; }
+fail() { echo "FAIL $1"; failed=1; }
+
+key="$(aws s3api list-objects-v2 --bucket "$HAST_BUCKET" --prefix readings/ --max-items 1 \
+    --query 'Contents[0].Key' --output text 2>/dev/null)"
+if [ -n "$key" ] && [ "$key" != "None" ]; then ok "reader can list readings/"; else fail "reader can't list readings/ (or it is empty)"; fi
+
+if [ -n "$key" ] && [ "$key" != "None" ] && aws s3 cp "s3://$HAST_BUCKET/$key" - >/dev/null 2>&1; then
+    ok "reader can get $key"
+else
+    fail "reader can't get a reading"
+fi
+
+probe="readings/site=access-check/probe.json"
+if aws s3api put-object --bucket "$HAST_BUCKET" --key "$probe" --body /dev/null >/dev/null 2>&1; then
+    fail "reader was allowed to add $probe"
+else
+    ok "reader can't add objects"
+fi
+
+if [ -n "$key" ] && [ "$key" != "None" ] && \
+    aws s3api delete-object --bucket "$HAST_BUCKET" --key "$key" >/dev/null 2>&1; then
+    fail "reader was allowed to delete $key (versioning keeps the old version)"
+else
+    ok "reader can't delete objects"
+fi
+
+if [ -n "$key" ] && [ "$key" != "None" ] && \
+    aws s3 cp "s3://$HAST_BUCKET/$key" - --no-sign-request >/dev/null 2>&1; then
+    fail "anonymous read of $key succeeded"
+else
+    ok "anonymous read refused"
+fi
+
+exit "$failed"
