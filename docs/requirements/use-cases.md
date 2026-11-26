@@ -81,5 +81,35 @@ IC-002, IC-003, IC-004
 
 ---
 
+## UC-003 — Downstream software reads uploaded readings
+
+**Actor(s):** Data consumer (a researcher's analysis software or query tool, using
+read-only access to the cloud store)
+
+**Trigger:** The consumer requests readings for a given site, date range and/or node
+
+**Preconditions:** Readings have been forwarded to the cloud object store (FR-017);
+the consumer holds a read-only credential for it (NFR-012)
+
+**Main flow:**
+1. Consumer lists the stored records matching the requested site, date and node,
+   without reading every stored record (FR-018)
+2. Consumer reads the matching records
+3. Each record carries all of the reading's fields (FR-017), so the consumer can use
+   them without consulting the main node or its SD card
+
+**Alternate / exception flows:**
+- No records match → consumer receives an empty result, not an error
+- A reading was received by the main node but has not yet been forwarded → it is
+  absent until it arrives, within the NFR-010 bound
+- A reading was re-sent → consumer still sees exactly one record for it (NFR-011)
+
+**Postconditions:** Consumer has the requested readings; the stored records are
+unchanged (NFR-012)
+
+**Related requirements:** FR-017, FR-018, NFR-010, NFR-011, NFR-012, IC-010
+
+---
+
 <!-- Copy the template above for each new use case. Sequential UC-### heading,
      same subsection order, so /trace can parse it. -->
