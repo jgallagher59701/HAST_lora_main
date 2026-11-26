@@ -296,6 +296,56 @@ the SD card.
 
 ---
 
+## TASK-008 — Make `pio test -e native` build and `pio check` run
+
+**Category:** Build/Tooling
+**Status:** In Progress
+**Created:** 2026-11-26
+**Plan:** `plans/task-native-test-build-plan.md`
+**Related requirements/constraints:** FR-013 (`Proposed`) — its join message types
+are what `test/native/test_messages` exercises, behind the `SUPPORT_JOIN` switch.
+IC-007 — `soil_sensor_common` is a pinned submodule; this task does not change it.
+No FR/NFR covers the test or static-analysis tooling itself; CLAUDE.md's Testing and
+Static-analysis conventions are the motivation.
+
+**Scope:** In: `platformio.ini` (`[env:native]` and `[env:adafruit_feather_m0]`),
+and moving the hardware-independent line-formatting functions
+(`tft_get_data_line()` x2, `tft_time_request()`) out of `src/TFTDisplay.cc` into a
+new `src/TFTFormat.cc` that includes no Arduino/Adafruit headers. Out: changing
+the tests' assertions, adding new tests, fixing any finding `pio check` reports
+(including its medium-severity printf format warnings), the other `[env:...]`
+sections, and anything in `lib/soil_sensor_common`.
+
+**Motivation:** Both native suites fail to build (`'Adafruit_GFX.h' file not
+found`, `'Arduino.h' file not found`) because `test_build_src = yes` compiles every
+`src/` file on the host; `test_messages` also fails because `join_request_t` only
+exists when `SUPPORT_JOIN` is defined. `pio check -e adafruit_feather_m0` fails
+because cppcheck 2.11 can't preprocess `framework-cmsis-atmel` `sam.h:32`
+(`part_is_defined` uses `defined(__ ## part ## __)`). Found while working on the S3
+ingest proof of concept (`jhrg/s3-ingest-poc`), where both commands failed the same
+way before and after that work.
+
+**Work Log**
+
+**2026-11-26** — Started from another session's request (found while working on
+`jhrg/s3-ingest-poc`); branch `jhrg/native-test-build` confirmed by the user, in a
+separate worktree because the main checkout is shared with that session.
+Moved `tft_get_data_line()` (both overloads) and `tft_time_request()` unchanged
+from `src/TFTDisplay.cc` into the new `src/TFTFormat.cc`. In `[env:native]`: set
+`build_src_filter = -<*> +<TFTFormat.cc>`, added `-D SUPPORT_JOIN`, and removed the
+Arduino-only `lib_deps`. In `[env:adafruit_feather_m0]`: added
+`check_skip_packages = yes`. Results:
+- `pio test -e native`: 4/4 test cases pass (`test_tft` 1, `test_messages` 3).
+- `pio run -e adafruit_feather_m0`: succeeds, RAM/flash unchanged (9752 B /
+  72648 B before and after).
+- `pio check -e adafruit_feather_m0`: runs and passes. Baseline: 0 high, 4 medium,
+  113 low. All 4 medium findings are in project code: printf format/argument type
+  mismatches at `src/TFTFormat.cc:30,50` (`%u` with a signed int) and
+  `src/main-node.cc:406,412` (`%ld` with an unsigned int). These are left for a
+  follow-up (out of scope here). The other 89 lows are in `.pio/libdeps` libraries.
+
+---
+
 <!-- Add new tasks via /plan-task, or by hand — keep the section format: metadata
      lines, then Scope / Motivation. Unlike a bug, a task doesn't need a symptom or
      reproduction — it needs a clear boundary of what's included and what isn't,
