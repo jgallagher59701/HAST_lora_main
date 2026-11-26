@@ -101,6 +101,13 @@ RTC_DS1307 real_time_clock;
 
 #define MAIN_NODE_ADDRESS 0
 
+// Site identifier printed with each reading so the host forwarder can tag
+// stored records by site (FR-018, ADR-001: [A-Za-z0-9_-], 1-32 characters).
+// Set it with -D SITE_ID=\"<id>\" in platformio.ini.
+#ifndef SITE_ID
+#define SITE_ID "unknown"
+#endif
+
 // #define FREQUENCY 915.0
 #ifndef FREQUENCY
 #define FREQUENCY 902.3
@@ -278,6 +285,8 @@ void setup() {
 
     Serial.print(F("boot, firmware version "));
     Serial.println(VERSION);
+    Serial.print(F("site: "));
+    Serial.println(SITE_ID);
 
     int sda = I2C_SDA;
     int scl = I2C_SCL;
@@ -445,7 +454,7 @@ void loop() {
                 // This case depends on changes in soil_sensor_common on the message_changes branch
                 // jhrg 6/25/23
                 case data_message: {  // New data message with type indicator; Print received packet
-                    print("Data: %s\n", data_message_to_string((data_message_t *)rf95_buf, /* pretty */ true));
+                    print("Data: site: %s, %s\n", SITE_ID, data_message_to_string((data_message_t *)rf95_buf, /* pretty */ true));
                     print_rfm95_info();
 
                     // log reading to the SD card, not pretty-printed
