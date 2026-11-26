@@ -102,12 +102,12 @@ the consumer holds a read-only credential for it (NFR-012)
 - No records match → consumer receives an empty result, not an error
 - A reading was received by the main node but has not yet been forwarded → it is
   absent until it arrives, within the NFR-010 bound
-- A reading was re-sent → consumer still sees exactly one record for it (NFR-011)
+- A reading was re-sent → consumer still sees exactly one record for it (NFR-013)
 
 **Postconditions:** Consumer has the requested readings; the stored records are
 unchanged (NFR-012)
 
-**Related requirements:** FR-017, FR-018, NFR-010, NFR-011, NFR-012, IC-010
+**Related requirements:** FR-017, FR-018, NFR-010, NFR-012, NFR-013, IC-010
 
 ---
 

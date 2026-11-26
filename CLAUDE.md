@@ -193,6 +193,61 @@ it; check before assuming), Arduino framework via PlatformIO. Target board(s)/MC
 - Every public function/class in `lib/` gets a one-line comment: what it does, units
   where relevant, and any hardware precondition (e.g. "call after `Wire.begin()`").
 
+## Conventions — Python (host and cloud tooling)
+
+Python in this repo is tooling that runs off the board: host-side programs that
+talk to the main node over serial (`PyNodeLog.py`, `host/`) and cloud-side code and
+scripts (`cloud/`). None of it is firmware; the Arduino conventions above don't apply
+to it, and these don't apply to firmware.
+
+### Layout & environment
+
+- Python 3.11 (the version on the dev machine). Code deployed to a cloud function
+  runtime pins the same minor version there, so local tests match what runs.
+- New code goes in a package under `host/` or `cloud/`, each with its own
+  `pyproject.toml` declaring pinned dependencies (`pyserial==x.y.z`, not
+  `pyserial`). Work in a virtual environment (`python3 -m venv .venv`), never the
+  system interpreter; `.venv/` is git-ignored.
+- `PyNodeLog.py` stays where it is at the root (FR-015); don't move or restructure it
+  as a side effect of other work.
+
+### Style
+
+- `ruff format` is the formatting source of truth and `ruff check` runs clean, both
+  configured in `pyproject.toml`; don't silence a rule without a comment saying why.
+- Type hints on every public function; dataclasses (or `TypedDict`) for records
+  rather than loose dicts passed between modules.
+- Keep parsing, record building and other logic in plain functions with no I/O, so
+  they can be tested without a serial port or network. Serial, HTTP and cloud-SDK
+  calls live in thin adapter modules.
+- Cloud-provider SDKs (`boto3`, etc.) are imported only inside storage adapters
+  (IC-010). Logic and the forwarder never import them.
+- Report expected failures (a line that doesn't parse, a rejected upload) as return
+  values or logged, counted events; reserve exceptions for genuinely unexpected
+  conditions, and never use a bare `except:`.
+
+### Secrets & config
+
+- No secrets, endpoint URLs with credentials, or machine-specific serial ports in
+  the repo. Read them from a config file or environment variables; commit an
+  `*.example` config with placeholder values, and git-ignore the real one.
+
+### Testing
+
+- Every logic module gets pytest unit tests (`pytest` from the package directory);
+  a bug fix gets a regression test that fails before the fix, as for firmware.
+- Tests never touch real hardware or real cloud accounts. Use captured serial lines
+  as fixtures, an in-memory store adapter for logic tests, and a mock (e.g. `moto`)
+  for cloud-adapter tests. Tests against real infrastructure are separate,
+  explicitly invoked integration checks.
+
+### Cloud scripts
+
+- Cloud infrastructure is created by documented CLI scripts (`cloud/scripts/`),
+  not by hand in a web console. Each script is idempotent where the CLI allows,
+  takes names and regions as arguments or env vars rather than hard-coding them,
+  and is described in `cloud/README.md` with what it creates and how to undo it.
+
 ## Plan mode
 
 For anything nontrivial, prefer Claude Code's built-in plan mode (`Shift+Tab` twice)

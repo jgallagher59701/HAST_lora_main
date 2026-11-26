@@ -6,3 +6,10 @@ CMakeLists.txt
 CMakeListsPrivate.txt
 .DS_Store/
 *~
+
+# Python tooling
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
