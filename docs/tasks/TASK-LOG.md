@@ -299,7 +299,7 @@ the SD card.
 ## TASK-008 — Make `pio test -e native` build and `pio check` run
 
 **Category:** Build/Tooling
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-11-26
 **Plan:** `plans/task-native-test-build-plan.md`
 **Related requirements/constraints:** FR-013 (`Proposed`) — its join message types
@@ -343,6 +343,12 @@ Arduino-only `lib_deps`. In `[env:adafruit_feather_m0]`: added
   mismatches at `src/TFTFormat.cc:30,50` (`%u` with a signed int) and
   `src/main-node.cc:406,412` (`%ld` with an unsigned int). These are left for a
   follow-up (out of scope here). The other 89 lows are in `.pio/libdeps` libraries.
+
+**2026-11-26** — "Merge that fix", then "Mark TASK-008 done and remove the worktree".
+Fast-forwarded `main` to `c26bb2c` and merged `main` into `jhrg/s3-ingest-poc`
+(`d02aa09`, no conflicts). On the merged branch the Feather build succeeds, `pio test -e native`
+passes 4/4, and the host (66) and cloud (20) Python tests pass. Status set to `Done`
+per the user's explicit instruction; the worktree was removed.
 
 ---
 
