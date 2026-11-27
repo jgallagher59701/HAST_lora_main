@@ -1,7 +1,7 @@
 # Task Plan: Make `pio test -e native` build and `pio check` run
 
 **Task:** TASK-008
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-11-26
 
 ## Summary
