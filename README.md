@@ -33,6 +33,20 @@ The onboard LED lights while a message is being handled, and latches solid on
 any SD card fault as a simple persistent "something's wrong" indicator — there
 is no blink-code scheme here the way there is on the leaf node.
 
+### Upload data to a Web Object Store
+
+A new feature added 11/26/26. See the directories `cloud` and `host`. The host
+code run a program that reads data from the main main node over a USB connection
+and sends it to an AWS S3 bucket. The cloud code sets up the AWS infrastructure 
+and installs a Lambda function that gets data records from the host code and 
+writes them as JSON to an S3 bucket.
+
+The system is POC code now and uses AWS. The overall design is intended to be
+able to use just about any Web Object Store (WOS) with little modification.
+Since the main node will be in the field, the USB link to a separate computer
+will likely be replaced with an LTE or Satellite modem than can push to the 
+Lambda function (or the equivalent).
+
 ### Message types
 
 | Type | Handled? | Logged to SD | Shown on TFT |
