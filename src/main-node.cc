@@ -95,8 +95,16 @@ RTC_DS1307 real_time_clock;
 // uses the time value saved by the RTC (using the battery backup).
 //
 // Set the value using the platformio.ini file. jhrg 6/25/23
+//
+// The RTC holds UTC (FR-019). With ADJUST_TIME=1, scripts/build_epoch.py
+// passes the host's UTC epoch seconds as BUILD_EPOCH_UTC; __DATE__/__TIME__
+// are not used because they are the build machine's local time. TASK-009
 #ifndef ADJUST_TIME
 #define ADJUST_TIME 0
+#endif
+
+#if ADJUST_TIME && !defined(BUILD_EPOCH_UTC)
+#error "ADJUST_TIME=1 needs BUILD_EPOCH_UTC; add 'extra_scripts = pre:scripts/build_epoch.py' to this env"
 #endif
 
 #define MAIN_NODE_ADDRESS 0
@@ -145,10 +153,11 @@ bool sd_card_status = false; // true == SD card init'd
 bool sd_card_error = false;
 
 // Given a DateTime instance, return a pointer to static string that holds
-// an ISO 8601 print representation of the object.
+// an ISO 8601 print representation of the object. The RTC holds UTC, so the
+// string ends in 'Z' (FR-019).
 char *iso8601_date_time(DateTime &t) {
     static char date_time_str[32];
-    snprintf(date_time_str, sizeof(date_time_str), "%04d-%02d-%02dT%02d:%02d:%02d",
+    snprintf(date_time_str, sizeof(date_time_str), "%04d-%02d-%02dT%02d:%02d:%02dZ",
              t.year(), t.month(), t.day(), t.hour(), t.minute(), t.second());
 
     return date_time_str;
@@ -377,11 +386,13 @@ void setup() {
     }
 
 #if ADJUST_TIME
-    Serial.println("ADJUST_TIME option set, set time to compiled value");
+    Serial.println("ADJUST_TIME option set, set time to compiled value (UTC)");
 
     // When time needs to be set on a new device, or after a power loss, the
-    // following line sets the RTC to the date & time this sketch was compiled
-    real_time_clock.adjust(DateTime(F(__DATE__), F(__TIME__)));
+    // following line sets the RTC to the UTC date & time this sketch was
+    // compiled (FR-019). Each build gets a new value, so this file is always
+    // recompiled when ADJUST_TIME=1.
+    real_time_clock.adjust(DateTime(static_cast<uint32_t>(BUILD_EPOCH_UTC)));
     // This line sets the RTC with an explicit date & time, for example to set
     // January 21, 2014 at 3am you would call:
     // rtc.adjust(DateTime(2014, 1, 21, 3, 0, 0));

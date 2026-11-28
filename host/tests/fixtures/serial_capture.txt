@@ -1,17 +1,17 @@
 boot, firmware version 1.5
 site: lab
 
-Current time: 2026-11-26T14:03:11
+Current time: 2026-11-26T14:03:11Z
 Received length: 26, from: 0x03, to: 0x00, id: 0x2a, header: 0x00, type: data_message
 Data: site: lab, node: 3, message: 1042, time: 1795702991, Vbat 412 v, Tx dur 287 ms, T: 1875 C, RH: 4310 %, status: 0x00
 RFM95 info: RSSI -71 dBm, SNR 9 dB, good/bad packets: 118/2
 
-Current time: 2026-11-26T14:03:40
+Current time: 2026-11-26T14:03:40Z
 Received length: 26, from: 0x07, to: 0x00, id: 0x11, header: 0x00, type: data_message
 Data: site: lab, node: 7, message: 1, time: 1795703020, Vbat 398 v, Tx dur 301 ms, T: -250 C, RH: 9999 %, status: 0x1f
 RFM95 info: RSSI -88 dBm, SNR 4 dB, good/bad packets: 119/2
 
-Current time: 2026-11-26T14:04:02
+Current time: 2026-11-26T14:04:02Z
 Received length: 9, from: 0x05, to: 0x00, id: 0x08, header: 0x00, type: time_request
 Time request: node: 5
 RFM95 info: RSSI -79 dBm, SNR 7 dB, good/bad packets: 120/2

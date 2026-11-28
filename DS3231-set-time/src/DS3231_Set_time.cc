@@ -27,6 +27,14 @@
 //
 // Set using platformio.ini
 // #define ADJUST_TIME
+//
+// The clock is set to UTC (FR-019): with ADJUST_TIME=1,
+// ../scripts/build_epoch.py passes the host's UTC epoch seconds as
+// BUILD_EPOCH_UTC. __DATE__/__TIME__ are not used because they are the build
+// machine's local time. TASK-009
+#if ADJUST_TIME && !defined(BUILD_EPOCH_UTC)
+#error "ADJUST_TIME=1 needs BUILD_EPOCH_UTC; add 'extra_scripts = pre:../scripts/build_epoch.py' to this env"
+#endif
 
 #if BUILD_ESP8266_NODEMCU
 #define BAUD_RATE 115200
@@ -59,7 +67,8 @@ void blink_times(int pin, int N, int M) {
 }
 
 // Given a DateTime instance, return a pointer to static string that holds
-// an ISO 8601 print representation of the object.
+// an ISO 8601 print representation of the object. The clock holds UTC, so
+// the string ends in 'Z' (FR-019).
 
 char *iso8601_date_time(DateTime t) {
     static char date_time_str[32];
@@ -87,6 +96,7 @@ char *iso8601_date_time(DateTime t) {
     if (t.second() < 10)
         strncat(date_time_str, "0", sizeof(date_time_str) - 1);
     strncat(date_time_str, itoa(t.second(), val, 10), sizeof(date_time_str) - 1);
+    strncat(date_time_str, "Z", sizeof(date_time_str) - 1);
 
     return date_time_str;
 }
@@ -106,7 +116,7 @@ void setup() {
 #if ADJUST_TIME
     // Run this here, before serial configuration to shorten the delay
     // between the compiled-in times and the set operation.
-    RTC.adjust(DateTime(F(__DATE__), F(__TIME__)));
+    RTC.adjust(DateTime(static_cast<uint32_t>(BUILD_EPOCH_UTC)));
 
     DateTime adjusted_time(RTC.now() + TIME_OFFSET);
     RTC.adjust(adjusted_time);
@@ -118,9 +128,7 @@ void setup() {
 
 #if ADJUST_TIME
     Serial.print(F("Set the time to: "));
-    Serial.print(F(__DATE__));
-    Serial.print(F(", "));
-    Serial.println(F(__TIME__));
+    Serial.println(iso8601_date_time(DateTime(static_cast<uint32_t>(BUILD_EPOCH_UTC))));
 #endif
 
     Serial.print(F("Current time: "));

@@ -1,7 +1,7 @@
 # Task Plan: Keep the main node's RTC in UTC
 
 **Task:** TASK-009
-**Status:** Draft
+**Status:** In Progress
 **Created:** 2026-11-27
 
 ## Summary
@@ -151,7 +151,6 @@ string with `strncat`; check that by reading the code).
 2. ~~Requirement shape for step 5~~ — Resolved 2026-11-27: FR-019 (Must,
    Proposed) supersedes FR-006. Step 5 now only updates UC-002's precondition and
    the README row to cite FR-019.
-3. Does `DS3231-set-time` build today (its envs are ESP8266 / Pro Mini with
-   unpinned platforms, not the Feather M0)? If it doesn't, does step 3 stop at a
-   source change verified by reading, or do we fix its build (out of scope as
-   written)? This doesn't block steps 1, 2 and 4.
+3. ~~Does `DS3231-set-time` build today?~~ — Answered 2026-11-27: no (missing
+   `RTClibExtended.h`, before and after). Step 3 was verified by reading, and by
+   seeing the script run in that project; fixing its build stays out of scope.

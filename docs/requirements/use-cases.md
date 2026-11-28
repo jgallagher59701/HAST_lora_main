@@ -54,8 +54,9 @@ FR-012, IC-003, IC-004, IC-006, IC-007, IC-008
 
 **Trigger:** A leaf node sends a `time_request` reliable datagram
 
-**Preconditions:** Main node's RTC is running and was previously set (via the
-compile-time `ADJUST_TIME` build flag, or the companion `DS3231-set-time` utility)
+**Preconditions:** Main node's RTC is running and was previously set to UTC (via the
+compile-time `ADJUST_TIME` build flag, or the companion `DS3231-set-time` utility;
+FR-019)
 
 **Main flow:**
 1. Main loop detects and decodes the incoming datagram (as in UC-001, steps 1-3)
@@ -63,7 +64,7 @@ compile-time `ADJUST_TIME` build flag, or the companion `DS3231-set-time` utilit
 3. Request is pretty-printed, shown on the TFT, and logged to the SD card regardless
    of how the reply turns out (FR-005)
 4. A `time_response` is built from the main node's address and its RTC's current
-   time (FR-004, FR-006)
+   time, in UTC epoch seconds (FR-004, FR-019)
 5. The response is sent back as a reliable (acknowledged) datagram; the ack/no-ack
    outcome is logged to the TFT and USB serial
 
@@ -76,7 +77,7 @@ compile-time `ADJUST_TIME` build flag, or the companion `DS3231-set-time` utilit
 (leaf node's own FR-005); the main node's log shows the request regardless of
 whether the reply was acknowledged
 
-**Related requirements:** FR-004, FR-005, FR-006, FR-007, FR-008, NFR-001, NFR-002,
+**Related requirements:** FR-004, FR-005, FR-007, FR-008, FR-019, NFR-001, NFR-002,
 IC-002, IC-003, IC-004
 
 ---

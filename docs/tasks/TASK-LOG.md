@@ -355,7 +355,7 @@ per the user's explicit instruction; the worktree was removed.
 ## TASK-009 — Keep the main node's RTC in UTC
 
 **Category:** Other
-**Status:** Plan Ready
+**Status:** In Progress
 **Created:** 2026-11-27
 **Plan:** `plans/task-rtc-utc-plan.md`
 **Related requirements/constraints:** ADR-002 (Accepted) defines a stored record's
@@ -388,6 +388,44 @@ leaves get `time` from the main node via UC-002. Both ways of setting the main
 node's RTC today write the build machine's local time, so stored dates and keys
 are offset by the build machine's UTC offset (e.g. 7–8 h in US Mountain time),
 which can put readings under the wrong date.
+
+**Work Log**
+
+**2026-11-27** — Implemented `plans/task-rtc-utc-plan.md` on `jhrg/rtc-utc`.
+- New `scripts/build_epoch.py` (PlatformIO `pre:` script): when the build flags
+  (ini plus `PLATFORMIO_BUILD_FLAGS`, last setting wins) set `ADJUST_TIME` to a
+  non-zero value, it appends `-D BUILD_EPOCH_UTC=<int(time.time())>`; otherwise it
+  does nothing. 11 pytest cases in `scripts/tests/`; ruff clean.
+- Root `platformio.ini`: `extra_scripts` in `[common_env_data]`, referenced from
+  the four firmware envs (`adafruit_feather_m0`, `debugZeroUSB`, `zeroUSB`,
+  `esp12e`), not `native`. `DS3231-set-time/platformio.ini`: the same, via
+  `pre:../scripts/build_epoch.py`, in `promini` and `esp12e`.
+- `src/main-node.cc` and `DS3231-set-time/src/DS3231_Set_time.cc`: the RTC is set
+  from `DateTime(BUILD_EPOCH_UTC)` (Unix epoch in both RTClib and RTClibExtended);
+  `#error` if `ADJUST_TIME=1` without `BUILD_EPOCH_UTC`; ISO strings end in `Z`.
+  The utility keeps its `+ TIME_OFFSET`, and prints the set time in ISO UTC.
+- Docs: UC-002 (precondition, step 4, related IDs), IC-002 and the README
+  `ADJUST_TIME` row now cite FR-019 / UTC. Fixture "Current time:" lines end in `Z`.
+
+Checks: `__DATE__`/`__TIME__` in code 4 → 0 (comments only remain); the one
+`snprintf` ISO format ends in `Z`, and the utility appends `"Z"`.
+`pio run -e adafruit_feather_m0` (`ADJUST_TIME=0`) succeeds with RAM/flash
+unchanged at 9736 B / 72488 B (this branch's baseline; the plan's 9752 / 72648
+was from an earlier tree). With `ADJUST_TIME=1` (temporarily): builds (73064 B
+flash), `BUILD_EPOCH_UTC` matched `date -u +%s` within the build time, and a
+second build recompiled `main-node.cc` with a new value, so stale values aren't a
+risk. With the script unhooked, the `#error` fires. `pio test -e native` 4/4;
+host 66, cloud 20 and script 11 pytest pass. `pio check`: identical finding set
+before and after (127 findings; totals 0 / 49 / 135 on this branch before the
+change too).
+
+Open question 3: `DS3231-set-time` does **not** build, before or after this task.
+`RTClibExtended.h` isn't found because no env uses its `lib_deps_external`. Its
+change is verified by reading the source and by seeing that the script runs there
+(`build_epoch.py` printed the define); fixing its build stays out of scope.
+
+Not done (hardware, user): the bench check in the plan's Verification section.
+FR-019 stays `Proposed` until that passes.
 
 ---
 

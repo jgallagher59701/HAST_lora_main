@@ -74,7 +74,7 @@ Other build-time settings worth knowing about in `platformio.ini`:
 |---|---|
 | `VERSION` | Firmware version string printed to serial at boot |
 | `FREQUENCY` | LoRa center frequency in MHz (must match the leaf nodes') |
-| `ADJUST_TIME` | 1 = set the RTC to the sketch's compile time at boot (see the comment above it in `main-node.cc` for the two-flash procedure); 0 = normal boot, trust the RTC's battery-backed time |
+| `ADJUST_TIME` | 1 = set the RTC to the sketch's compile time, in UTC, at boot (`scripts/build_epoch.py` supplies it as `BUILD_EPOCH_UTC`; see the comment above `ADJUST_TIME` in `main-node.cc` for the two-flash procedure); 0 = normal boot, trust the RTC's battery-backed time. The RTC holds UTC (FR-019) and serial timestamps end in `Z` |
 | `SUPPORT_JOIN` | Enables the (currently unused) join-request/response message types |
 
 ## What's in the log
