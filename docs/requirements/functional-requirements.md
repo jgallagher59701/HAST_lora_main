@@ -15,7 +15,7 @@ Priority: `Must` / `Should` / `Could` (MoSCoW). Status: `Proposed` / `Approved` 
 | FR-003 | Main node receives a free-text (`text`) message from a leaf node and logs it to the SD card and USB serial | Should | UC-001 | Implemented |
 | FR-004 | Main node receives a `time_request` from a leaf node and replies with a `time_response` carrying its RTC's current time, as a reliable (acknowledged) datagram | Must | UC-002 | Implemented |
 | FR-005 | Main node logs each `time_request` it receives to the SD card and TFT regardless of whether its reply is acknowledged | Should | UC-002 | Implemented |
-| FR-006 | Main node maintains the network's authoritative time using a battery-backed hardware RTC (DS3231, with DS1307 as a compile-time fallback) | Must | UC-002 | Implemented |
+| FR-006 | Main node maintains the network's authoritative time using a battery-backed hardware RTC (DS3231, with DS1307 as a compile-time fallback) | Must | UC-002 | Superseded by FR-019 — did not state the RTC's time base; ADR-002 requires UTC |
 | FR-007 | Main node's RTC can be set to the firmware's build time via a compile-time `ADJUST_TIME` flag, for initial/field clock setup | Should | UC-002 | Implemented |
 | FR-008 | Each main node has a unique, fixed node address (0) distinguishing it from all leaf nodes | Must | UC-001, UC-002 | Implemented |
 | FR-009 | Main node displays received leaf-node readings and time requests as a scrolling log on an attached TFT display | Should | UC-001, UC-002 | Implemented |
@@ -28,6 +28,7 @@ Priority: `Must` / `Should` / `Could` (MoSCoW). Status: `Proposed` / `Approved` 
 | FR-016 | Main node can operate on battery power (e.g. D-cell), duty-cycling between low-power standby and LoRa-listening in synchrony with the leaf nodes' transmit schedule, for field deployments without mains power | Must | | Proposed — no standby/duty-cycle code exists today; main node currently listens continuously (see `IC-009`) |
 | FR-017 | Each `data_message` reading the main node receives is forwarded to a cloud object store and stored there as a record preserving all of its fields (node, message, time, battery, last_tx_duration, temp, humidity, status) | Should | UC-003 | Proposed — store is provider-neutral (see `IC-010`) |
 | FR-018 | Software other than the forwarding path can list and read the stored readings, selecting by site, date and node without reading every stored record | Should | UC-003 | Proposed — store is provider-neutral (see `IC-010`) |
+| FR-019 | Main node maintains the network's authoritative time in UTC (no time-zone or daylight-saving offset) using a battery-backed hardware RTC (DS3231, with DS1307 as a compile-time fallback), so the epoch seconds it reports are UTC epoch seconds | Must | UC-002, UC-003 | Proposed — RTC is currently set from the build machine's local time; TASK-009 makes both clock setters write UTC (ADR-002) |
 
 <!-- Add new rows via /new-requirement, or by hand — keep the table format. Each
      requirement should be a single testable statement, not a paragraph. If it needs

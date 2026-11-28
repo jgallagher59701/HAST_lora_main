@@ -352,6 +352,45 @@ per the user's explicit instruction; the worktree was removed.
 
 ---
 
+## TASK-009 — Keep the main node's RTC in UTC
+
+**Category:** Other
+**Status:** Plan Ready
+**Created:** 2026-11-27
+**Plan:** `plans/task-rtc-utc-plan.md`
+**Related requirements/constraints:** ADR-002 (Accepted) defines a stored record's
+`time` as "UTC epoch seconds" and notes that correct dates "depend on the main
+node's RTC holding UTC. Separate time-setter work makes it so" — this is that
+work. FR-017 / NFR-013 (`Proposed`) — records forwarded under ADR-002 carry that
+`time`. FR-006, FR-007, UC-002, IC-002 — the RTC this task sets and the two ways it
+is set today. FR-019 (Must, Proposed; added 2026-11-27, supersedes FR-006) states
+that the RTC holds UTC — this task implements it.
+
+**Scope:** In:
+1. `src/main-node.cc` — the `ADJUST_TIME` path sets the RTC to UTC rather than the
+   build machine's local time (`__DATE__`/`__TIME__`), plus its comment block.
+2. `DS3231-set-time/src/DS3231_Set_time.cc` — the same for the companion utility.
+3. Marking the main node's ISO 8601 serial timestamps (`iso8601_date_time()`,
+   "Startup time" / "Current time") and the utility's as UTC with a `Z` suffix.
+4. Docs that describe clock setting: the `ADJUST_TIME` row in `README.md`, UC-002's
+   precondition, and a new/amended requirement stating the RTC holds UTC (through
+   `/new-requirement`).
+
+Out: setting the clock at runtime (serial command, GPS, NTP, host push) — new
+capability needing its own FR; correcting readings already logged or stored with a
+local-time offset; DST/time-zone handling; changing the `time_request` /
+`time_response` protocol or anything in `lib/soil_sensor_common` (IC-007); the leaf
+node firmware; the TFT's `mm:ss` display; adding upload-delay compensation to the
+main node's `ADJUST_TIME` path.
+
+**Motivation:** ADR-002 files each reading under the UTC date of its `time`, and
+leaves get `time` from the main node via UC-002. Both ways of setting the main
+node's RTC today write the build machine's local time, so stored dates and keys
+are offset by the build machine's UTC offset (e.g. 7–8 h in US Mountain time),
+which can put readings under the wrong date.
+
+---
+
 <!-- Add new tasks via /plan-task, or by hand — keep the section format: metadata
      lines, then Scope / Motivation. Unlike a bug, a task doesn't need a symptom or
      reproduction — it needs a clear boundary of what's included and what isn't,
