@@ -355,7 +355,7 @@ per the user's explicit instruction; the worktree was removed.
 ## TASK-009 — Keep the main node's RTC in UTC
 
 **Category:** Other
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-11-27
 **Plan:** `plans/task-rtc-utc-plan.md`
 **Related requirements/constraints:** ADR-002 (Accepted) defines a stored record's
@@ -426,6 +426,12 @@ change is verified by reading the source and by seeing that the script runs ther
 
 Not done (hardware, user): the bench check in the plan's Verification section.
 FR-019 stays `Proposed` until that passes.
+
+**2026-11-27** — Committed as `3c66029`. The user reported that all hardware
+checks from the plan's Verification section passed: set with `ADJUST_TIME=1`,
+time held after reflashing with `ADJUST_TIME=0` and power-cycling, and the
+`time_response` epoch was checked against `date -u +%s`. Status set to `Done`, and FR-019 to
+`Implemented`, per the user's explicit instruction.
 
 ---
 
