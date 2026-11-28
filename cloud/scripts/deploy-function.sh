@@ -28,7 +28,7 @@ else
         --runtime "$HAST_RUNTIME" --role "$role_arn" \
         --handler hast_cloud.aws_lambda.handler \
         --timeout 10 --memory-size 256 \
-        --environment "Variables={HAST_BUCKET=$HAST_BUCKET,HAST_TOKEN=}" \
+        --environment "Variables={HAST_BUCKET=$HAST_BUCKET}" \
         --zip-file "fileb://$build/function.zip" >/dev/null
     echo "Created $HAST_FUNCTION (no token yet: every request gets 401 until set-token.sh runs)"
 fi
@@ -40,6 +40,10 @@ if ! aws lambda get-function-url-config --function-name "$HAST_FUNCTION" >/dev/n
     aws lambda add-permission --function-name "$HAST_FUNCTION" \
         --statement-id public-function-url --action lambda:InvokeFunctionUrl \
         --principal "*" --function-url-auth-type NONE >/dev/null
+
+    aws lambda add-permission --region us-east-1 --function-name hast-ingest \
+        --statement-id public-function-url-invoke --action lambda:InvokeFunction \
+        --principal "*" --invoked-via-function-url
 fi
 
 url="$(aws lambda get-function-url-config --function-name "$HAST_FUNCTION" \

@@ -37,7 +37,7 @@ becomes a new failure mode to monitor (see IC-EXAMPLE if a related constraint ex
 ## ADR-001 — Readings reach the cloud store through a provider-neutral HTTPS ingest contract
 
 **Date:** 2026-11-26
-**Status:** Proposed
+**Status:** Accepted
 
 **Context:** FR-017 requires every reading to reach a cloud object store, and
 IC-010 forbids depending on one provider outside a replaceable adapter. The
@@ -99,7 +99,7 @@ version 1.
 ## ADR-002 — One immutable object per reading, named by site, date, node, time and message; AWS S3 first
 
 **Date:** 2026-11-26
-**Status:** Proposed
+**Status:** Accepted
 
 **Context:** FR-018 requires selecting stored readings by site, date and node
 without reading every record. NFR-013 requires exactly one record per

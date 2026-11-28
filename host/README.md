@@ -26,12 +26,15 @@ the cloud function bundles them.
 
 From the repo root:
 
+NB: Use the full path to Python to get the homebrew version which has fixes for SSL
+certificate verification and a newer version of openssl. jhrg 11/28/26
+
 ```bash
-python3.11 -m venv .venv
+/opt/homebrew/bin/python3.11 -m venv .venv
 ```
 
 ```bash
-.venv/bin/pip install -e "host[dev,read]"
+.venv/bin/pip install -e "host[dev,read]" -e "cloud[dev]"
 ```
 
 ```bash
