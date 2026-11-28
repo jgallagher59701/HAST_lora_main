@@ -15,6 +15,7 @@ import pytest
 from moto import mock_aws
 
 from hast_ingest.naming import object_key
+from hast_ingest.read_cli import main as read_main
 from hast_ingest.read_cli import write_records
 from hast_ingest.reader import find_readings, select_keys
 from hast_ingest.record import from_dict
@@ -154,6 +155,47 @@ def test_main_flow_through_s3(monkeypatch):
         store_all(store, [make(node=3, message=1)])  # re-sent
         records = find_readings(store, "lab", date(2026, 11, 26), date(2026, 11, 26), node=3)
         assert [r.message for r in records] == [1, 2]
+
+
+# hast-read reports store problems in one line, not a traceback
+
+
+READ_ARGS = ["--bucket", "hast", "--site", "lab", "--from", "2026-11-26"]
+
+
+def test_hast_read_missing_profile_is_one_line_error(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "config"))
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "credentials"))
+    monkeypatch.setenv("AWS_PROFILE", "hast-reader")
+    assert read_main(READ_ARGS) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("hast-read: can't read s3://hast:")
+    assert "hast-reader" in err
+    assert "Traceback" not in err
+
+
+def test_hast_read_missing_bucket_is_one_line_error(monkeypatch, capsys):
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    monkeypatch.delenv("AWS_PROFILE", raising=False)
+    with mock_aws():
+        assert read_main(READ_ARGS) == 1
+    assert "NoSuchBucket" in capsys.readouterr().err
+
+
+def test_hast_read_success_exits_zero(monkeypatch, capsys):
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    monkeypatch.delenv("AWS_PROFILE", raising=False)
+    with mock_aws():
+        boto3.client("s3", region_name="us-east-1").create_bucket(Bucket="hast")
+        store_all(S3Store("hast"), [make(message=1)])
+        assert read_main(READ_ARGS) == 0
+    captured = capsys.readouterr()
+    assert captured.err.strip() == "1 readings"
+    assert captured.out.count("\n") == 2  # header + one row
 
 
 # Output formats

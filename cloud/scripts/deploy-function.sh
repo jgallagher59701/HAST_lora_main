@@ -37,13 +37,25 @@ aws lambda wait function-updated --function-name "$HAST_FUNCTION"
 if ! aws lambda get-function-url-config --function-name "$HAST_FUNCTION" >/dev/null 2>&1; then
     aws lambda create-function-url-config --function-name "$HAST_FUNCTION" \
         --auth-type NONE >/dev/null
+fi
+
+# A public function URL needs two resource-policy statements: InvokeFunctionUrl, and
+# InvokeFunction limited to calls made through the URL. Without the second, the URL
+# answers 403 before the function runs. Each is added only if missing, so re-running
+# this script also repairs a function deployed before the second one was required.
+policy="$(aws lambda get-policy --function-name "$HAST_FUNCTION" \
+    --query Policy --output text 2>/dev/null || true)"
+if [[ "$policy" != *'"Sid":"public-function-url"'* ]]; then
     aws lambda add-permission --function-name "$HAST_FUNCTION" \
         --statement-id public-function-url --action lambda:InvokeFunctionUrl \
         --principal "*" --function-url-auth-type NONE >/dev/null
-
-    aws lambda add-permission --region us-east-1 --function-name hast-ingest \
+    echo "Allowed public calls to the function URL"
+fi
+if [[ "$policy" != *'"Sid":"public-function-url-invoke"'* ]]; then
+    aws lambda add-permission --function-name "$HAST_FUNCTION" \
         --statement-id public-function-url-invoke --action lambda:InvokeFunction \
-        --principal "*" --invoked-via-function-url
+        --principal "*" --invoked-via-function-url >/dev/null
+    echo "Allowed the function URL to invoke the function"
 fi
 
 url="$(aws lambda get-function-url-config --function-name "$HAST_FUNCTION" \

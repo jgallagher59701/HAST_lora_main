@@ -11,6 +11,12 @@ from enum import Enum
 from typing import Protocol
 
 
+class StoreError(Exception):
+    """The store could not be reached or refused a request (credentials, permissions,
+    network). Adapters raise this instead of their SDK's exceptions, so callers can
+    report the problem without importing a provider SDK."""
+
+
 class PutResult(Enum):
     """Outcome of a create-only-if-absent write."""
 

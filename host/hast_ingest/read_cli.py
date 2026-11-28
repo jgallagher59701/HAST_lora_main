@@ -17,6 +17,7 @@ from typing import TextIO
 
 from .reader import find_readings
 from .record import FIELDS, Record
+from .store import StoreError
 
 
 def write_records(records: Iterable[Record], fmt: str, out: TextIO) -> int:
@@ -58,17 +59,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main(argv: list[str] | None = None) -> None:
-    """Entry point for the hast-read command."""
+def main(argv: list[str] | None = None) -> int:
+    """Entry point for the hast-read command; returns the exit status (1 on a store error)."""
     args = parse_args(argv)
     from .s3_store import S3Store  # provider adapter, loaded only when actually reading
 
-    records = find_readings(
-        S3Store(args.bucket), args.site, args.first, args.last or args.first, args.node
-    )
-    count = write_records(records, args.format, sys.stdout)
+    try:
+        records = find_readings(
+            S3Store(args.bucket), args.site, args.first, args.last or args.first, args.node
+        )
+        count = write_records(records, args.format, sys.stdout)
+    except StoreError as err:
+        print(f"hast-read: can't read s3://{args.bucket}: {err}", file=sys.stderr)
+        return 1
     print(f"{count} readings", file=sys.stderr)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

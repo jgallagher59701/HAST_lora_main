@@ -17,10 +17,13 @@ scripts. The core, the record schema and the object names don't change.
 
 ## Tests
 
-From the repo root, with the virtual environment set up:
+From the repo root, with the virtual environment set up. Name a Python 3.11 whose
+OpenSSL has working CA certificates, such as Homebrew's: a bare `python3.11` may
+resolve to PlatformIO's bundled copy, which can't verify HTTPS certificates
+(`host/README.md`).
 
 ```bash
-python3.11 -m venv .venv
+/opt/homebrew/bin/python3.11 -m venv .venv
 ```
 
 ```bash
@@ -86,10 +89,17 @@ These can't be checked against moto:
   `s3:GetObject`. The smoke test's second POST confirms that S3 answers the
   conditional write with "precondition failed" (412), which the function turns
   into 200.
-- **Function URL permissions.** If the endpoint answers 403 `Forbidden` before
-  reaching the function, the account needs the permission statements AWS
-  currently requires for public function URLs. Check the Lambda function-URL
-  documentation; `deploy-function.sh` adds `lambda:InvokeFunctionUrl` only.
+- **Function URL permissions (confirmed 2026-11-28).** A public function URL
+  needs two resource-policy statements: `lambda:InvokeFunctionUrl`, and
+  `lambda:InvokeFunction` restricted to calls made through the URL. With only
+  the first, the URL answers 403 `Forbidden` before the function runs.
+  `deploy-function.sh` adds whichever is missing, so re-running it repairs an
+  older deployment.
+- **Service control policies.** On an account inside an AWS Organization, a
+  service control policy can deny Lambda outright ("explicit deny in a service
+  control policy"). No permission in the account overrides that; it has to be
+  changed in the organization, or the scripts run in a region it allows
+  (`AWS_REGION`).
 
 ### Deleting the bucket
 

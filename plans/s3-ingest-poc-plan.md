@@ -308,3 +308,27 @@ Resolved 2026-11-26:
     `pio check` fails because cppcheck can't parse the SAMD framework's `sam.h`.
     Both fail identically before and after Phase 1.
   - Phase 6 (hardware) is next, after the UTC time-setter work.
+- 2026-11-27 — UTC dependency met: TASK-009 (FR-019) sets the main node's RTC to
+  UTC; merged into this branch.
+- 2026-11-28 — First real deploy (Phase 3 exit, in progress). Found and fixed:
+  - `deploy-function.sh` passed `HAST_TOKEN=` (empty) in AWS CLI shorthand, which
+    the CLI can't parse. Dropped it; an unset token already makes every request
+    401. (User's commit 35a1c7c.)
+  - The function URL answered 403: AWS now requires a second resource-policy
+    statement, `lambda:InvokeFunction` with `--invoked-via-function-url`. Added in
+    35a1c7c; then made both statements add-if-missing so re-running the script
+    repairs an existing deployment. This settles one of the two "verify on first
+    deploy" items in `cloud/README.md`.
+  - The account's organization SCP denied `lambda:CreateFunction` on the first
+    attempt; resolved by the user outside the repo. Noted in `cloud/README.md`.
+  - HTTPS from the forwarder failed certificate verification: the venv had been
+    built from PlatformIO's bundled Python 3.11 (OpenSSL 1.1.1, CA path from its
+    build machine). Rebuilt from Homebrew's 3.11; READMEs now name the interpreter.
+  - `hast-read` printed a traceback for a missing AWS profile. S3 adapter errors
+    are now raised as the provider-neutral `StoreError` (IC-010), and `hast-read`
+    reports them in one line with exit status 1. Regression tests added (fail
+    before, pass after). 69 host and 20 cloud tests pass; ruff clean.
+  - Forwarder ran against the live endpoint: real `Data:` lines from the main node
+    parsed, and the spool drained with nothing in `rejected/` (bucket contents not
+    yet checked independently). Still to run: `smoke-test.sh` (duplicate → 200 with
+    no `GetObject`), `create-reader.sh`, `check-reader-access.sh`.
