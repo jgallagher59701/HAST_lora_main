@@ -332,3 +332,15 @@ Resolved 2026-11-26:
     parsed, and the spool drained with nothing in `rejected/` (bucket contents not
     yet checked independently). Still to run: `smoke-test.sh` (duplicate → 200 with
     no `GetObject`), `create-reader.sh`, `check-reader-access.sh`.
+- 2026-11-28 — Phase 3 and 5 exits on the real bucket (`jhrg-dirt-1`):
+  - `smoke-test.sh`: 201 new, 200 duplicate, 401 wrong token. Confirms S3 answers a
+    duplicate conditional write with 412 even though the role lacks `GetObject`
+    (the last "verify on first deploy" item).
+  - `check-reader-access.sh` first reported "reader can't get a reading". Script
+    bug: `--max-items` with `--output text` appends a `None` line to the key, so the
+    get, delete and anonymous-read checks all used a malformed key (the latter two
+    passed without testing anything). Switched to `--max-keys 1 --no-paginate`.
+    Re-run: all five checks pass (list, get, can't add, can't delete, anonymous
+    refused), and the probed reading was unchanged afterwards (NFR-012).
+  - `hast-read` with the reader profile returns the forwarded live readings.
+  - Remaining: Phase 6 (24-hour hardware run).

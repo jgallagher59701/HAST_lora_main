@@ -11,8 +11,10 @@ failed=0
 ok()   { echo "ok   $1"; }
 fail() { echo "FAIL $1"; failed=1; }
 
-key="$(aws s3api list-objects-v2 --bucket "$HAST_BUCKET" --prefix readings/ --max-items 1 \
-    --query 'Contents[0].Key' --output text 2>/dev/null)"
+# --max-keys with --no-paginate asks S3 for one key. (--max-items with --output text
+# appends a "None" pagination line, which corrupts the key used by the checks below.)
+key="$(aws s3api list-objects-v2 --bucket "$HAST_BUCKET" --prefix readings/ --max-keys 1 \
+    --no-paginate --query 'Contents[0].Key' --output text 2>/dev/null)"
 if [ -n "$key" ] && [ "$key" != "None" ]; then ok "reader can list readings/"; else fail "reader can't list readings/ (or it is empty)"; fi
 
 if [ -n "$key" ] && [ "$key" != "None" ] && aws s3 cp "s3://$HAST_BUCKET/$key" - >/dev/null 2>&1; then
