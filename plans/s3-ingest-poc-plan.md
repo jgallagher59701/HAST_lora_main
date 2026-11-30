@@ -2,7 +2,7 @@
 
 **Requirements:** FR-017, FR-018, NFR-010, NFR-012, NFR-013, UC-003 (all `Proposed`)
 **Constraints:** IC-010 (primary); IC-001, IC-002, IC-005, IC-006, IC-007, IC-009 (checked)
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-11-26
 
 > Note: `plans/_template-plan.md`, which `/plan-feature` names as this plan's
@@ -25,9 +25,8 @@ prints to USB serial (FR-002).
 
 ## Requirement status
 
-Every requirement this plan relies on is `Proposed`, not `Approved`. The plan
-can be reviewed now, but treat its acceptance criteria as provisional until
-those entries are confirmed.
+All requirements this plan relies on were `Approved` on 2026-11-29, after the
+Phase 6 hardware run (they were `Proposed` while the plan was drafted and built).
 
 NFR-011 is superseded by NFR-013. Leaf-node message numbers restart when a
 leaf power-cycles or is reset, so (node, message) can't identify a reading.
@@ -380,3 +379,9 @@ Resolved 2026-11-26:
     under `caffeinate -is` (`host/README.md`). Recovering missed readings needs
     working SD logging on the main node (see the SD log bug) plus a backfill
     path, neither in this plan's scope.
+- 2026-11-29 — Closed by the user: plan `Done`. FR-017, FR-018, NFR-010, NFR-012
+  and NFR-013 set to `Approved`; ADR-001 and ADR-002 were already `Accepted`.
+  `phase6.csv` (the run's export) committed. Branch merged into `main`. Open,
+  outside this plan: the main node's SD log holds no readings (proposed as a
+  separate bug), so the SD-card count comparison waits on that fix; recovering
+  readings the forwarder missed needs an SD backfill path.

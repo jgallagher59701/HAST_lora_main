@@ -20,10 +20,10 @@ Availability, Scalability, Usability, Maintainability, Compliance, Observability
 | NFR-007 | Reliability | Once battery-powered (FR-016), main node operates on its battery, unserviced, in the field | TBD | Must | Proposed |
 | NFR-008 | Maintainability | Firmware can be built and run on the RocketScream Mini Ultra Pro board, in addition to the Feather M0 | Builds and operates correctly on RocketScream hardware | Could | Proposed |
 | NFR-009 | Maintainability | Firmware can be built and run on an ESP8266 NodeMCU board, in addition to the Feather M0 | Builds and operates correctly on ESP8266 NodeMCU hardware | Could | Proposed — lower priority than `NFR-008` (RocketScream support preferred) |
-| NFR-010 | Performance | A forwarded reading becomes readable in the cloud store within a bounded time of the main node receiving it | <= 24 hours | Should | Proposed |
+| NFR-010 | Performance | A forwarded reading becomes readable in the cloud store within a bounded time of the main node receiving it | <= 24 hours | Should | Approved |
 | NFR-011 | Reliability | Re-sending a reading never creates a duplicate stored record | Exactly one stored record per (node, message) pair after any number of retries | Should | Superseded by NFR-013 — leaf-node message numbers restart when a leaf power-cycles or is reset, so (node, message) does not identify a reading |
-| NFR-012 | Security | The cloud store is private, the forwarding path can only add records, and readers can only read | No public access; writer credential limited to adding records; reader credential read-only | Should | Proposed |
-| NFR-013 | Reliability | Re-sending a reading never creates a duplicate stored record | Exactly one stored record per (node, time, message) triple after any number of retries | Should | Proposed |
+| NFR-012 | Security | The cloud store is private, the forwarding path can only add records, and readers can only read | No public access; writer credential limited to adding records; reader credential read-only | Should | Approved |
+| NFR-013 | Reliability | Re-sending a reading never creates a duplicate stored record | Exactly one stored record per (node, time, message) triple after any number of retries | Should | Approved |
 
 <!-- If you genuinely can't state a measurable target yet, write TBD in that column
      rather than a vague phrase — TBD is honest and searchable; "reasonably fast"
