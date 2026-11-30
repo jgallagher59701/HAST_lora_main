@@ -1,0 +1,177 @@
+# Bugfix Plan: Main node's SD log holds only the boot header
+
+**Bug:** BUG-002
+**Status:** Draft
+**Created:** 2026-11-29
+
+## Summary
+
+Over a 29 h run the main node printed ~150 `Data:` readings, but `Sensor_data.csv`
+holds only the header that `setup()` writes, and serial showed no
+`Failed to log data` line. The root cause is not yet pinned down. The code path does
+show two defects that make any SD failure invisible: `log_data()` never checks
+whether the write or `close()` worked, and after one give-up it skips every later
+write silently until reboot. The plan starts with a bench check to name the failure
+(Phase 0), then makes failures visible and recoverable (Phases 1-2), which is needed
+whatever Phase 0 finds, then fixes the cause Phase 0 identifies (Phase 3).
+
+## Root cause
+
+Not yet conclusive; full analysis in `docs/bugs/BUG-LOG.md` (BUG-002). In short:
+
+- `log_data()` (`src/main-node.cc:196`) reports failure only when `file.open()`
+  fails. `file.println()` and `file.close()` results are ignored. The data, the
+  directory entry (file size) and the FAT are written to the card in `close()`, so a
+  failed `close()` drops the reading with no message and can leave the file size at
+  the header's length.
+- Every give-up path sets `sd_card_status = false`, and the guard at the top of
+  `log_data()` then returns silently for every later reading until reboot. This
+  contradicts NFR-004 ("giving up on that write").
+- `noInterrupts()` around SD calls is not the cause (SdFat's SPI is polled), but it
+  freezes `millis()`, so SdFat's timeouts can't fire: a busy card hangs the node
+  instead of returning an error.
+- Leading hypotheses: **H1** `open()` works and `close()` fails silently on every
+  write after boot; **H2** the card failed at the run's boot and the one header is
+  from an earlier boot. Radio-interrupt and chip-select contention were checked and
+  look unlikely.
+
+## Related requirements / constraints
+
+- **FR-002** (Implemented, Must): log each `data_message` to the SD card. Violated.
+- **FR-003, FR-005** (Implemented, Should): text and `time_request` logging share
+  `log_data()`, so they fail the same way.
+- **UC-001** step 6, exception flow and postcondition.
+- **FR-010** (latched LED on SD fault), **FR-011** / **NFR-004** (re-init and retry
+  once, then skip that write): the code latches the LED and retries only for a failed
+  `open()`, and skips all later writes, not just the failed one.
+- **IC-006**: SdFat, RadioHead and the Adafruit TFT libraries stay; the fix works
+  within them.
+- No ADR covers SD logging. Nothing in `docs/deep-dives/` covers it.
+
+## Fix approach
+
+### Phase 0 — Bench check: name the failure (BUG-002)
+
+No firmware change for steps 1-4.
+
+1. Copy the card's current `Sensor_data.csv` aside (keep it as evidence, and count
+   its `# Start Log` lines: more than one means several boots wrote to it). Put the
+   card back with the file deleted.
+2. With `hast-forward` (or `pio device monitor`) attached, press reset. Save the
+   banner: `Initializing SD card... OK` or ` Couldn't init the SD Card` plus SdFat's
+   error code. Note whether LED 13 stays lit.
+3. Wait for 2-3 `Data:` readings (or reset a leaf node to get a time request
+   quickly). Note any `Failed to log data` line.
+4. Power down, read the card.
+   - Header + readings → not reproducible on demand. Repeat the check after the node
+     has run for a few hours; touch-test (ESD) is not required. Points to H2 or a
+     later-onset H1.
+   - Header only, `OK` banner, no `Failed` line → H1, reproducible. Go to step 5.
+   - No file, ` Couldn't init` banner → card or wiring problem at boot; H2.
+5. **Diagnostic build (temporary, not merged):** in `log_data()`, print the result of
+   `file.println()`, `file.getWriteError()`, `file.close()`, `file.fileSize()` before
+   close, and `sd.card()->errorCode()` / `errorData()` after a failure. A second
+   variant moves `write_header()` to after `rf95_manager.init()` and the TFT setup:
+   if the header then fails too, the radio's `SPI.begin()` re-init (or bus state it
+   leaves) is implicated.
+
+Record the result in BUG-002's Root cause before starting Phase 3.
+
+### Phase 1 — Make every SD failure visible and per-write (FR-002, FR-010, FR-011, NFR-004, BUG-002)
+
+Applies regardless of Phase 0's outcome.
+
+1. **Move the logging policy into hardware-free code** (CLAUDE.md: logic outside
+   `Arduino.h`). Add a small `SdLogger` in `lib/` (or `src/sd_logger.{h,cc}`) that
+   talks to an abstract sink: `open_append(name)`, `write_line(text)` (returns bytes
+   written), `close()` (returns bool), `reinit()` (returns bool), `error_code()`.
+   `main-node.cc` gets a thin adapter that implements the sink with SdFat.
+2. **Treat a failed write or close as a failure**, exactly like a failed open:
+   check `write_line()`'s byte count and `close()`'s result; on failure, re-init and
+   retry the whole open-write-close once (NFR-004).
+3. **Report each failure** on serial with the step that failed and SdFat's error
+   code, e.g. `SD log failed at close, error 0x..; re-init and retry` and
+   `SD log: reading not saved`. Latch the LED (FR-010).
+4. **Skip only that write.** Remove the permanent `sd_card_status = false` give-up.
+   If the card didn't start at boot or the last write failed, the next write first
+   tries `reinit()`; if it still fails, print one `SD log: card unavailable, reading
+   not saved` line per skipped reading (readings arrive a few per hour per node, so
+   this doesn't flood serial). This keeps the loop running (UC-001 exception flow)
+   and recovers automatically if the card comes back.
+5. `write_header()` uses the same sink and policy.
+
+### Phase 2 — Remove `noInterrupts()` around SD calls (NFR-004, BUG-002)
+
+Delete the `noInterrupts()`/`interrupts()` pairs in `write_header()` and
+`log_data()`. With interrupts off, `millis()` stops and SdFat's `Timeout` never
+expires, so a wedged card hangs the node instead of producing the error Phase 1
+reports. The radio's interrupt is already masked during SPI transactions because
+`RH_RF95::init()` calls `spiUsingInterrupt()`, and `log_data()` runs with the radio
+idle after the ACK is sent. Not a cause of BUG-002, but it blocks Phase 1 from
+reporting a timeout, which is why it is in this fix and not a separate task.
+
+### Phase 3 — Fix the cause found in Phase 0 (BUG-002, FR-002)
+
+TBD until Phase 0 runs. Candidates by outcome:
+
+- H1 tied to `rf95_manager.init()` re-running `SPI.begin()`: start the SD card
+  after the radio (or call `sd.begin()` again after radio init) and confirm with the
+  diagnostic build.
+- H1 tied to power/contact on the breadboard: a hardware change (wiring, decoupling
+  near the card socket), recorded in the BUG entry; Phases 1-2 make recurrences
+  visible and self-recovering.
+- H2 (card didn't start at boot): Phase 1 step 4's retry-on-next-write already
+  recovers once the card responds; no extra code.
+
+If Phase 3 needs a firmware change beyond these, revise this plan first.
+
+**Why this scope:**
+- *Narrower* (only fixing whatever Phase 0 finds) leaves the next SD failure as
+  silent as this one, and a permanent give-up after one bad write would still lose
+  every later reading.
+- *Broader* (SD backfill to the cloud, buffering readings in RAM/flash while the
+  card is down, per-device status LEDs) are new capability without a requirement.
+  Backfill is already noted as outside `plans/s3-ingest-poc-plan.md`; it would need
+  `/new-requirement`.
+
+## Regression risk
+
+- Retrying `reinit()` on every write while the card is absent adds `sd.begin()` time
+  (up to SdFat's init timeout, ~2 s) to each reading's handling. The leaf's ACK is
+  already sent by then, so the radio exchange isn't affected, but the TFT update is
+  delayed. Acceptable at a few readings per hour; Phase 1 could back off (e.g. retry
+  at most once a minute) if bench timing shows a problem.
+- Removing `noInterrupts()`: the RFM95 ISR could in principle run mid-SD-transfer
+  if the radio interrupt is not masked by the SPI library. Verified in code above;
+  confirm on the bench by receiving during a write (Verification 4).
+- Serial output gains new `SD log` lines. The forwarder ignores lines that don't
+  start with `Data:` and `PyNodeLog.py` logs all lines, so neither breaks.
+- The CSV format doesn't change.
+
+## Verification
+
+1. **Native unit tests** (`pio test -e native`) for `SdLogger` with a fake sink:
+   - close fails once → logger re-inits, retries, line is written, failure reported;
+   - close fails twice → that line is reported as not saved, and the *next* line is
+     still attempted and written (regression test for the permanent give-up; fails
+     against the current `log_data()` logic as ported);
+   - card unavailable at boot → each write tries re-init; writes resume once the fake
+     card comes back;
+   - write returns a short byte count → treated as a failure.
+2. `pio run -e adafruit_feather_m0` builds; `pio check` clean; `clang-format` applied.
+3. **Bench, BUG-002 reproduction steps:** fresh card, reset with serial captured,
+   2-3 readings, pull card → header plus one CSV line per `Data:` line, text message
+   and time request printed on serial.
+4. **Fault injection on the bench:** pull the card while running → `SD log` failure
+   lines on serial, LED latched, node keeps receiving; reinsert → logging resumes
+   without a reset.
+5. **Soak:** a ≥24 h run with the forwarder; the SD line count matches the store count
+   for the run (the comparison Phase 6 of `plans/s3-ingest-poc-plan.md` couldn't make).
+
+## Open questions
+
+- Phase 0's result decides Phase 3; this plan stays `Draft` until then.
+- Which SD socket holds the card on the breadboard (a FeatherWing on CS 10, or the
+  TFT breakout's socket)? If the TFT breakout has a socket that is unused, is its CS
+  pulled up?
+- Was LED 13 lit at the end of the run? If yes, H2 is likely.

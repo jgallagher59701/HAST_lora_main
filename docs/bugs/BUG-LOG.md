@@ -76,6 +76,95 @@ path is therefore correct, and only the terminal echo shows the misleading raw l
 
 ---
 
+## BUG-002 — Main node's SD log holds only the boot header; no readings logged over a 29 h run
+
+**Severity:** High
+**Status:** Fix Planned
+**Reported:** 2026-11-29
+**Related requirements:** FR-002 (logs each `data_message` to the SD card), FR-003 and
+FR-005 (text and `time_request` logging use the same `log_data()` path), UC-001 step 6
+and its postcondition. Secondary: NFR-004 / FR-011 / UC-001's exception flow say a
+failed write is retried once and then *that write* is skipped; the code instead turns
+SD logging off until the next reboot (see Root cause).
+**Fix plan:** `plans/bugfix-sd-log-no-readings-plan.md`
+
+**Reproduction steps:**
+1. Main node (Feather M0, firmware 1.5, site `lab`, prototype breadboard) with an SD
+   card in its slot. Boot it; `setup()` appends `# Start Log` and the column line to
+   `Sensor_data.csv`.
+2. Leave it receiving from leaf nodes with the host forwarder attached over USB
+   (Phase 6 run: 2026-11-28 18:04Z to 2026-11-29 23:11Z, nodes 5, 6, 10, 11, 12).
+3. Confirm readings arrive: the serial stream shows `Data:` lines (~150 over the run;
+   144 stored in S3).
+4. Power down, remove the card, open `Sensor_data.csv` on a computer.
+
+Not yet known: whether this reproduces within minutes of a fresh boot (always), or
+only after something happens later. The bench check in the plan's Phase 0 answers
+that.
+
+**Expected behavior:** One CSV line per received `data_message` (and per text message
+and time request) after the header (FR-002, FR-003, FR-005). If a write fails, an
+error is printed on serial and the status LED latches (FR-010, FR-011).
+
+**Actual behavior:** The file holds only `# Start Log` and the column line. No
+readings. The forwarder output for the run has no `Failed to log data` line
+(checked by the user). The boot banner wasn't captured: the main node booted before
+the forwarder started and didn't reboot during the run (no startup banner,
+continuous RFM95 packet counts). Whether the red status LED (13) was latched is not
+recorded.
+
+**Root cause:** Not yet conclusive. Code path read in `src/main-node.cc`; what is
+established, ruled out and still open:
+
+- *Established — writes can fail with no message.* `log_data()` (line 196) reports a
+  failure only when `file.open()` fails. It ignores the return of `file.println()`
+  and `file.close()`. The data reach the card only in `close()` (SdFat `sync()`
+  writes the data block, the directory entry with the new file size, and the FAT);
+  if that fails, nothing is printed, `sd_card_status` stays true, and the LED isn't
+  latched. A failed directory-entry update leaves the file size at the header's
+  length, which looks exactly like "header only".
+- *Established — after one give-up, every later write is skipped silently until
+  reboot.* Both give-up paths in `log_data()` and the one in `write_header()` set
+  `sd_card_status = false`; every later `log_data()` returns at its first line with
+  no message. Nothing else clears `sd_card_status` after `setup()`. This contradicts
+  NFR-004 ("giving up on that write"). With no `Failed to log data` line in the run
+  output, this path did not run *during the run*, so it isn't this bug's cause, but
+  it would hide any later failure.
+- *Ruled out as the direct cause — `noInterrupts()` around SD calls.* SdFat 2.2.2 on
+  SAMD uses the Arduino SPI library with polled transfers (no DMA, no interrupts),
+  so SPI works with interrupts off. It does freeze `millis()` (SysTick), which
+  SdFat's `Timeout` uses, so a busy card makes the MCU spin instead of returning a
+  timeout error. That can hang the node but can't produce a silent "success". The
+  node kept running, so no such hang happened. Kept as a latent hazard.
+- *Unlikely — RFM95 interrupt during SD traffic.* `RH_RF95::init()` calls
+  `spiUsingInterrupt()`, so the SAMD SPI library masks the radio's EIC line inside
+  every SPI transaction, including SdFat's. `log_data()` runs after
+  `recvfromAck()` has sent the ACK and waited for TX done, with the radio idle.
+- *Unlikely — chip-select contention at idle.* `setup()` drives RFM95 CS (8) and
+  SD CS (10) high before any SPI traffic; `tft_setup()` configures TFT CS (6)
+  before the SD card starts. Each driver brackets its traffic with SPI transactions.
+  Not checked: whether the breadboard wiring has a third device (e.g. the TFT
+  breakout's own microSD socket) with a floating CS.
+- *Open — hypotheses the hardware check decides between:*
+  - **H1, silent write failure:** `open()` succeeds every time but `close()`
+    fails (or `println()` sets the write error). Something differs between the
+    boot-time header write and later writes; the main candidates are the
+    `rf95_manager.init()` call that runs after `write_header()` (it calls
+    `SPI.begin()` again) and breadboard power/contact on the card (ESD events are
+    known on this board).
+  - **H2, logging off since the run's boot:** the card failed to start at the
+    run's boot (`sd_card_status` false, LED latched), so every write was skipped
+    silently, and the one header is from an earlier boot. Needs the card to have
+    held that header from before the run (the file is only ever appended).
+  - Deciding check: reset the main node with serial captured; record
+    `Initializing SD card... OK` or the error, note LED 13, wait for 2-3 readings,
+    then pull the card. Header + readings → intermittent (H2 or a later-onset H1).
+    Header only, `OK` banner, no `Failed` line → H1, reproducible; a diagnostic
+    build that prints `close()`'s result and `sd.card()->errorCode()` names the
+    failing step.
+
+---
+
 <!-- Add new bugs via /fix-bug, or by hand — keep the section format: metadata lines,
      then Reproduction / Expected / Actual / Root Cause. A bug with no reproduction
      steps yet is a symptom report, not a bug entry — get concrete steps before
