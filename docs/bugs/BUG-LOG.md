@@ -41,6 +41,41 @@ actually found in the code, not guessed from symptoms.)*
 
 ---
 
+## BUG-001 — Forwarder terminal shows raw ×100 temperature/RH/battery values with real-unit labels
+
+**Severity:** Medium
+**Status:** Fix Planned
+**Reported:** 2026-11-29
+**Related requirements:** FR-017 (context only). No requirement covers the forwarder's
+terminal output, so the expected behavior below was never written down.
+**Fix plan:** `plans/bugfix-forwarder-raw-echo-plan.md`
+
+**Reproduction steps:**
+1. On the dev Mac, run `hast-forward host/forwarder.toml` from the repo `.venv`, with
+   the main node connected over USB.
+2. Wait for a leaf node's reading. Lab nodes 10/11 read about 1 °C / 99.99 % RH.
+3. Look at the `Data:` line the forwarder prints to the terminal.
+
+**Expected behavior:** The terminal shows the reading in the same real units that are
+uploaded, e.g. `T: -0.66 C, RH: 99.99 %`. At minimum, it doesn't label ×100 values as
+°C and %.
+
+**Actual behavior:** The terminal shows `T: -66 C, RH: 9999 %` (and `Vbat 398 v`), so the
+uploaded values look unscaled. They are not: the record sent to the ingest endpoint
+has `"temp_c": -0.66, "humidity_pct": 99.99, "battery_v": 3.98`. This was confirmed by
+running `parse_line` on the same line in the repo `.venv`. The S3 objects themselves
+were not read.
+
+**Root cause:** `run()` in `host/hast_ingest/forward_cli.py:54` prints every serial line
+exactly as received, before parsing. The main node's `Data:` line comes from
+`data_message_to_string(..., pretty=true)` in the `soil_sensor_common` submodule, which
+prints battery, temperature and humidity as raw ×100 integers next to `v`, `C` and `%`
+labels. `parse_line` (`host/hast_ingest/parser.py:62-65`) divides by 100 correctly, and
+the Lambda stores the posted JSON unchanged (`cloud/hast_cloud/ingest.py`). The upload
+path is therefore correct, and only the terminal echo shows the misleading raw line.
+
+---
+
 <!-- Add new bugs via /fix-bug, or by hand — keep the section format: metadata lines,
      then Reproduction / Expected / Actual / Root Cause. A bug with no reproduction
      steps yet is a symptom report, not a bug entry — get concrete steps before
