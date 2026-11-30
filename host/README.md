@@ -46,10 +46,11 @@ cd host && ../.venv/bin/pytest
 1. Deploy the cloud side and get an endpoint and token (`cloud/README.md`).
 2. Copy `forwarder.example.toml` to `forwarder.toml` (git-ignored) and fill in
    the serial port, endpoint and token.
-3. Run it from `host/`, with the main node plugged in:
+3. Run it from `host/`, with the main node plugged in. On a Mac, wrap it in
+   `caffeinate` so the computer doesn't sleep while it runs:
 
 ```bash
-../.venv/bin/hast-forward forwarder.toml
+caffeinate -is ../.venv/bin/hast-forward forwarder.toml
 ```
 
 It echoes every serial line, like `PyNodeLog.py`. Each `Data:` line becomes a
@@ -69,7 +70,9 @@ record sent twice is stored once (NFR-013). It logs a status line with counters
 every 10 minutes.
 
 The forwarder sends only what it sees while it's running. Readings that arrive
-while it's stopped are still on the main node's SD card, but aren't forwarded.
+while it's stopped, or while the computer is asleep, are still on the main
+node's SD card, but aren't forwarded. In the first 29-hour test run, the Mac's
+idle sleep lost 6 readings this way.
 
 ## Reading stored readings (`hast-read`)
 

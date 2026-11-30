@@ -364,3 +364,19 @@ Resolved 2026-11-26:
     holds only the boot header, no readings, so it can't tell whether the gaps
     were missed by the radio or by the upload path. The SD logging failure is a
     main-node problem outside this plan (not yet logged as a BUG).
+- 2026-11-29 — Phase 6 gaps explained (forwarder log plus macOS `pmset -g log`):
+  - 16:00Z hour, all five nodes: the host Mac slept from 09:02:02 to 09:17:27
+    local (16:02-16:17Z). The forwarder's 10-minute status lines skip from 09:01
+    to 09:27 and its counts don't change. The main node didn't reboot: no startup
+    banner, and the RFM95 good-packet count runs on from 261 to 270, so the radio
+    received those packets while the host wasn't reading serial.
+  - Node 12 at 13:11Z: the Mac went to sleep at 06:11:03 local, seconds before
+    that reading would have arrived.
+  - Node 10 at 09:09Z (02:09 local): no sleep events then; probably a lost radio
+    packet (buried node).
+  - So 6 of 7 missing readings were lost on the host side because the computer
+    slept: the known limitation that the forwarder only sends what it sees. The
+    upload path itself lost nothing it was given. Mitigation: run the forwarder
+    under `caffeinate -is` (`host/README.md`). Recovering missed readings needs
+    working SD logging on the main node (see the SD log bug) plus a backfill
+    path, neither in this plan's scope.
