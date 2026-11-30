@@ -344,3 +344,23 @@ Resolved 2026-11-26:
     refused), and the probed reading was unchanged afterwards (NFR-012).
   - `hast-read` with the reader profile returns the forwarded live readings.
   - Remaining: Phase 6 (24-hour hardware run).
+- 2026-11-29 — Phase 6 (hardware run), 2026-11-28 18:04Z to 2026-11-29 23:11Z
+  (29 h), 5 leaf nodes (5, 6, 10, 11, 12), site `lab`. Export: `phase6.csv`
+  (144 readings).
+  - NFR-010: receive-to-readable latency 14-16 s for every reading (target 24 h).
+  - NFR-013: no (node, time, message) stored twice. Leaf reset: node 12 reset at
+    04:18Z (user, deliberate); message number went 29 -> 1, and every later reading
+    was stored. Duplicate test: three stored readings copied back into the spool
+    and resent; bucket version count 161 before and after, and the probed object's
+    `VersionId`/`LastModified` unchanged.
+  - NFR-012: `check-reader-access.sh` all five checks pass (2026-11-28).
+  - Plausibility: every `time` is 14-16 s before its `received_at` (no failed
+    leaf time sync). Cold, saturated readings from nodes 10/11 (buried, snow) and
+    node 11's status 0x28 (known failed SD card) are expected per the user.
+  - Gaps: 7 readings missing, each a skipped message number (the leaf sent it):
+    all five nodes in the 16:00Z hour on 11-29, node 10 at 09:00Z, node 12 at
+    13:00Z. Cause not determined.
+  - Not verified: SD-card count vs store count. The main node's `Sensor_data.csv`
+    holds only the boot header, no readings, so it can't tell whether the gaps
+    were missed by the radio or by the upload path. The SD logging failure is a
+    main-node problem outside this plan (not yet logged as a BUG).
