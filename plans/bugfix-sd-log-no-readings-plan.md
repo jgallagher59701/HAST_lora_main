@@ -17,7 +17,9 @@ whatever Phase 0 finds, then fixes the cause Phase 0 identifies (Phase 3).
 
 ## Root cause
 
-Not yet conclusive; full analysis in `docs/bugs/BUG-LOG.md` (BUG-002). In short:
+Narrowed: Phase 0's bench check confirmed H1 (`open()` succeeds, the reading
+is lost silently in `println()`/`close()`) on the first reading after boot. The
+failing step and its cause are still open. Full analysis in `docs/bugs/BUG-LOG.md` (BUG-002). In short:
 
 - `log_data()` (`src/main-node.cc:196`) reports failure only when `file.open()`
   fails. `file.println()` and `file.close()` results are ignored. The data, the
@@ -76,6 +78,29 @@ No firmware change for steps 1-4.
    leaves) is implicated.
 
 Record the result in BUG-002's Root cause before starting Phase 3.
+
+**Steps 1-4 result (2026-11-29):** `Initializing SD card... OK`, LED 13 not lit,
+header only after one reading. H1, reproducible on the first reading after boot.
+H2 is ruled out. LED 13 off means `open()` succeeded, so the loss is in
+`println()` or `close()`. Next is step 5, refined:
+
+- **5a, instrument `log_data()`:** print `open()`'s result, `println()`'s return
+  (bytes), `file.getWriteError()`, `file.curPosition()` and `file.fileSize()`
+  before `close()`, `close()`'s result, and on any failure
+  `sd.card()->errorCode()` / `errorData()` (SdFat 2.2.2 error codes are in
+  `SdCard/SdCardInfo.h`).
+- **5b, append before the radio starts:** in `setup()`, call `log_data(FILE_NAME,
+  "# setup append test")` right after `write_header()` and before
+  `rf95_manager.init()`. If that line is missing from the card, the append path
+  itself fails (the first append reads the partly-filled sector before writing,
+  which the header write never does), independent of the radio. If it is
+  present, the radio's init or traffic is implicated: go to 5c.
+- **5c, header after the radio:** move `write_header()` to after
+  `rf95_manager.init()`. If the header now fails too, the radio's
+  `SPI.begin()` re-init or the bus state it leaves breaks SdFat writes.
+
+Run 5a with 5b in one build; 5c only if 5b passes. This build is diagnostic and
+not merged.
 
 ### Phase 1 — Make every SD failure visible and per-write (FR-002, FR-010, FR-011, NFR-004, BUG-002)
 
@@ -174,4 +199,3 @@ If Phase 3 needs a firmware change beyond these, revise this plan first.
 - Which SD socket holds the card on the breadboard (a FeatherWing on CS 10, or the
   TFT breakout's socket)? If the TFT breakout has a socket that is unused, is its CS
   pulled up?
-- Was LED 13 lit at the end of the run? If yes, H2 is likely.

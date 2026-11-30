@@ -98,9 +98,8 @@ SD logging off until the next reboot (see Root cause).
    144 stored in S3).
 4. Power down, remove the card, open `Sensor_data.csv` on a computer.
 
-Not yet known: whether this reproduces within minutes of a fresh boot (always), or
-only after something happens later. The bench check in the plan's Phase 0 answers
-that.
+Reproduces on the bench on the first reading after a reset (2026-11-29; see Root
+cause), so a 29 h run isn't needed.
 
 **Expected behavior:** One CSV line per received `data_message` (and per text message
 and time request) after the header (FR-002, FR-003, FR-005). If a write fails, an
@@ -113,7 +112,7 @@ the forwarder started and didn't reboot during the run (no startup banner,
 continuous RFM95 packet counts). Whether the red status LED (13) was latched is not
 recorded.
 
-**Root cause:** Not yet conclusive. Code path read in `src/main-node.cc`; what is
+**Root cause:** Narrowed but not yet conclusive (H1 confirmed, failing step open). Code path read in `src/main-node.cc`; what is
 established, ruled out and still open:
 
 - *Established — writes can fail with no message.* `log_data()` (line 196) reports a
@@ -162,6 +161,19 @@ established, ruled out and still open:
     Header only, `OK` banner, no `Failed` line → H1, reproducible; a diagnostic
     build that prints `close()`'s result and `sd.card()->errorCode()` names the
     failing step.
+- *Bench check result (2026-11-29, user):* fresh file, reset with serial captured.
+  Banner: `Initializing SD card... OK`, `Starting receiver... OK`. LED 13 did not
+  stay lit. After one reading the file held only the header. **H2 is ruled out and
+  H1 is confirmed and reproducible on the first reading after boot.** LED 13 off
+  means `sd_card_error` was never set, so neither failure path in `log_data()` ran:
+  `file.open()` succeeded and the reading was lost in `println()` or `close()`,
+  silently. Also ruled out: SdFat holding the card selected between operations
+  (`sd.begin(cs, sck)` uses `SHARED_SPI`, `SdFat.h:73-74`).
+  Still open: which step fails and why. The header write is the first write to a
+  new file (fresh cluster, no read needed); the first `log_data()` is the first
+  append, which must read the partly-filled data sector before writing it, and it
+  is also the first SD access after `rf95_manager.init()` and radio traffic. The
+  plan's Phase 0 step 5 diagnostic build separates these two.
 
 ---
 
