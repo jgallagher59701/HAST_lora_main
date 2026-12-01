@@ -214,6 +214,13 @@ established, ruled out and still open:
     the RFM95 reset pulse (pin 4) disturbing it. Not yet known: whether later
     RX/TX traffic also upsets a card that was re-initialized once after radio
     init (plan step 5e).
+  - *Hardware check (2026-11-30, user):* continuity from Feather pin 10 to the
+    breakout's CS is good, and CS reads 3.3 V at the card with the node idle.
+    The card is on an Adafruit microSD breakout, which the user believes pulls
+    CS high (from memory, not checked). This makes a broken or floating CS
+    unlikely. A static meter reading can't show a short dip while the radio is
+    active, so CS isn't fully ruled out; the RFM95 reset pulse and supply
+    disturbance during radio init move up the list.
   - Library note: this diagnostic build resolved `greiman/SdFat@^2.1.2` to 2.3.1
     (fresh worktree); the main checkout's build uses 2.2.2. The symptom is the
     same on both. The dependency is not pinned to an exact version, as CLAUDE.md
