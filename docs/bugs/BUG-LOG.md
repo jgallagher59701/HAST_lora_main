@@ -112,7 +112,7 @@ the forwarder started and didn't reboot during the run (no startup banner,
 continuous RFM95 packet counts). Whether the red status LED (13) was latched is not
 recorded.
 
-**Root cause:** Narrowed but not yet conclusive (H1 confirmed, failing step open). Code path read in `src/main-node.cc`; what is
+**Root cause:** Silent-loss mechanism found (failed sector read after the radio starts, unchecked by `log_data()`); why the card rejects commands once the radio is active is still open. Code path read in `src/main-node.cc`; what is
 established, ruled out and still open:
 
 - *Established — writes can fail with no message.* `log_data()` (line 196) reports a
@@ -174,6 +174,33 @@ established, ruled out and still open:
   append, which must read the partly-filled data sector before writing it, and it
   is also the first SD access after `rf95_manager.init()` and radio traffic. The
   plan's Phase 0 step 5 diagnostic build separates these two.
+- *Diagnostic build result (2026-11-30, plan Phase 0 steps 5a+5b):*
+  - Before radio init, the setup append test **worked**: `println` 21 bytes, file
+    error 0, `close` ok, size on card 210, and the line is on the card. So
+    appending (including the read of the partly-filled sector) works.
+  - After radio init, for a time request and then a data message: `open` ok,
+    **`println` 0 bytes, file error 0x01 (read error)**, `close` ok, size
+    unchanged at 210. SdFat card error 0x0C = `SD_CARD_ERROR_CMD18` (SdFat 2.3.1
+    reads even a single sector with CMD18 when `ENABLE_DEDICATED_SPI` is on, as it
+    is by default, even in shared-SPI mode), with the card's R1 response 0x24 (address
+    error + illegal command), then 0x09 (idle + command CRC error).
+  - **Mechanism of the silent loss (established):** the first card access after
+    the radio starts is the read of the file's last sector before appending. The
+    card rejects the read command, so `println()` writes nothing and sets the
+    read-error flag. No sector is dirty, so `close()` succeeds. `log_data()`
+    checks neither result, so it reports nothing and doesn't latch the LED.
+  - **Underlying cause (open, narrowed):** R1 values with illegal-command, CRC
+    and idle bits mean the card received corrupted or foreign command bytes. A
+    card that lost power would be back in SD-bus mode and not answer in SPI mode
+    at all. The leading explanation is that the card sees the radio's SPI
+    traffic: its CS is low or floating at the socket instead of following pin 10
+    (wiring or breakout), or the shared bus is otherwise disturbed while the
+    radio is active. Next checks: plan Phase 0 steps 5c/5d and a meter check of
+    the card's CS line.
+  - Library note: this diagnostic build resolved `greiman/SdFat@^2.1.2` to 2.3.1
+    (fresh worktree); the main checkout's build uses 2.2.2. The symptom is the
+    same on both. The dependency is not pinned to an exact version, as CLAUDE.md
+    requires.
 
 ---
 

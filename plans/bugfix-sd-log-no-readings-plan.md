@@ -102,6 +102,29 @@ H2 is ruled out. LED 13 off means `open()` succeeded, so the loss is in
 Run 5a with 5b in one build; 5c only if 5b passes. This build is diagnostic and
 not merged.
 
+**5a+5b result (2026-11-30):** 5b passed (the setup append test is on the card,
+`close` ok, size 210). After radio init every write failed: `println` 0 bytes,
+file read error, `close` "ok", card error 0x0C (CMD18, read) with R1 0x24 then
+0x09 (illegal command / address error, then idle / CRC error). So the append
+path is fine, and once the radio is active the card rejects the read that
+precedes each append. The R1 bits point to the card receiving corrupted or
+foreign command bytes, most likely the radio's SPI traffic reaching a card whose
+CS is not held high. 5c is replaced by:
+
+- **5c', append after radio init, in `setup()`:** repeat the append test right
+  after `rf95_manager.init()` and the `rf95.set*()` calls, before any packet
+  is received or sent. Fails → any radio SPI traffic (init's register access)
+  upsets the card: a CS/bus problem. Passes → it's tied to RX/TX activity
+  (power on TX, or the ISR).
+- **5d, re-init before each write:** in `log_data()`, call
+  `sd.begin(SD_CS, SPI_HALF_SPEED)` before `file.open()`. If writes then
+  succeed, re-init recovers the card after radio traffic. That supports
+  Phase 1's retry as a working mitigation even before the cause is fixed.
+- **Hardware check:** with the node idle, measure the card's CS at the socket
+  (should be 3.3 V) and check continuity from Feather pin 10 to the breakout's
+  CS. Note which SD breakout is used and whether it has its own pull-up or
+  level shifter.
+
 ### Phase 1 — Make every SD failure visible and per-write (FR-002, FR-010, FR-011, NFR-004, BUG-002)
 
 Applies regardless of Phase 0's outcome.
