@@ -294,3 +294,26 @@ If Phase 3 needs a firmware change beyond these, revise this plan first.
   docs) so a field unit doesn't get a card that misbehaves on a shared bus?
 - (Answered 2026-11-30: the card is on a separate Adafruit microSD breakout on
   CS 10.)
+
+## Work log
+
+- 2026-11-30 — Phase 1 implemented (diagnostic code discarded first):
+  - `include/SdLogger.h`, `src/SdLogger.cc`: hardware-free policy behind a
+    `LogSink` interface. Each line is one open-write-close; a failed open, a
+    short or erroring write, or a failed close is a failure; re-init and retry
+    once; on a second failure skip only that line and re-init before the next
+    one; a card down at boot is re-inited before each line until it responds.
+  - `src/main-node.cc`: `SdFatSink` adapter (`println()` must return the full
+    length + 2 with no file error); `log_data()` and `write_header()` go
+    through `SdLogger`; `report_sd_log_result()` prints `SD log: <step> failed
+    (card error 0x.., file error 0x..); ...` and latches the LED for any
+    failure, recovered or not (FR-010). The permanent `sd_card_status = false`
+    give-up is gone. `noInterrupts()` pairs kept inside the adapter (Phase 2).
+  - `platformio.ini`: `SdLogger.cc` added to the native build.
+  - Checks: `test/native/test_sd_logger` (8 tests) and the existing native
+    tests pass (12/12); `pio run -e adafruit_feather_m0` builds; `pio check`
+    adds only `unusedFunction` style notes for the virtual adapter methods
+    (cppcheck doesn't follow virtual calls), and the two medium printf notes
+    are pre-existing in `send_response()`. No `.clang-format` is committed in
+    the repo, so no formatter was run.
+  - Not yet done: bench verification (Verification 3-4), Phase 2.
