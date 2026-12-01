@@ -112,7 +112,7 @@ the forwarder started and didn't reboot during the run (no startup banner,
 continuous RFM95 packet counts). Whether the red status LED (13) was latched is not
 recorded.
 
-**Root cause:** Silent-loss mechanism found (failed sector read after the radio starts, unchecked by `log_data()`); why the card rejects commands once the radio is active is still open. Code path read in `src/main-node.cc`; what is
+**Root cause:** Silent-loss mechanism found (failed sector read after the radio starts, unchecked by `log_data()`). Trigger found: `rf95_manager.init()` leaves the card unable to read until `sd.begin()` runs again. Why the radio's init upsets the card (CS wiring vs reset pulse) is still open. Code path read in `src/main-node.cc`; what is
 established, ruled out and still open:
 
 - *Established — writes can fail with no message.* `log_data()` (line 196) reports a
@@ -197,6 +197,23 @@ established, ruled out and still open:
     (wiring or breakout), or the shared bus is otherwise disturbed while the
     radio is active. Next checks: plan Phase 0 steps 5c/5d and a meter check of
     the card's CS line.
+  - *5c'/5d result (2026-11-30):* the append test right after radio init, before
+    any packet was received or sent, **failed**: `println` 0 bytes, file read
+    error, card error 0x19 (`READ_TOKEN`), with the card sending 0x00 where the
+    data-start token 0xFE belongs, so the card accepted the read command and then
+    returned garbage. The test before radio init worked again. With `sd.begin()`
+    before every later write (5d), the time-request and data-message lines were
+    both written (sizes 105 → 123 → 168 on the card).
+  - So **`rf95_manager.init()` alone (no RX/TX yet) leaves the card unable to
+    read**, and re-initializing the card recovers it. The SAMD core's
+    `SPI.beginTransaction()` reconfigures the SERCOM fully on every
+    transaction (`config(settings)`), so the radio's `SPI.begin()` can't leave
+    SdFat running with the wrong mode or clock. What remains is the card
+    reacting to the radio's init: most likely the radio's register traffic
+    reaching the card because the card's CS isn't held high at the socket, or
+    the RFM95 reset pulse (pin 4) disturbing it. Not yet known: whether later
+    RX/TX traffic also upsets a card that was re-initialized once after radio
+    init (plan step 5e).
   - Library note: this diagnostic build resolved `greiman/SdFat@^2.1.2` to 2.3.1
     (fresh worktree); the main checkout's build uses 2.2.2. The symptom is the
     same on both. The dependency is not pinned to an exact version, as CLAUDE.md

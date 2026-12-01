@@ -125,6 +125,27 @@ CS is not held high. 5c is replaced by:
   CS. Note which SD breakout is used and whether it has its own pull-up or
   level shifter.
 
+**5c'/5d result (2026-11-30):** 5c' failed: right after radio init, with no
+packets yet, the append's sector read failed (card error 0x19, bad read token:
+the card returned 0x00 instead of 0xFE). 5d worked: with `sd.begin()` before
+each write, both the time request and the data message were written. So radio
+init alone upsets the card, and re-initializing the card recovers it.
+
+Remaining Phase 0 checks, to choose the Phase 3 fix:
+
+- **5e, re-init once after radio init:** drop 5d's per-write re-init; instead
+  call `sd.begin()` once in `setup()` after `rf95_manager.init()`, then run for a
+  few readings. All readings logged → only radio init upsets the card, and
+  starting the SD card after the radio is enough for the firmware side. Readings
+  lost after RX/TX → every radio transaction can upset the card, which points
+  firmly at CS wiring, and the hardware must be fixed (Phase 1's retry would
+  only be a stopgap that re-inits on every write).
+- **5f, reset pulse vs SPI traffic (only if 5e is ambiguous):** in `setup()`
+  before radio init, pulse `RFM95_RST` alone (no `rf95_manager.init()`), then
+  run the append test.
+- **Meter check (unchanged):** the card's CS at the socket with the node idle,
+  and continuity from Feather pin 10.
+
 ### Phase 1 — Make every SD failure visible and per-write (FR-002, FR-010, FR-011, NFR-004, BUG-002)
 
 Applies regardless of Phase 0's outcome.
@@ -162,9 +183,12 @@ reporting a timeout, which is why it is in this fix and not a separate task.
 
 TBD until Phase 0 runs. Candidates by outcome:
 
-- H1 tied to `rf95_manager.init()` re-running `SPI.begin()`: start the SD card
-  after the radio (or call `sd.begin()` again after radio init) and confirm with the
-  diagnostic build.
+- Radio init upsets the card once (5e passes): start the SD card after the radio
+  (move `sd.begin()`/`write_header()` after `rf95_manager.init()`) and confirm
+  with a soak run. `SPI.begin()` reconfiguration is ruled out as the
+  mechanism; the SAMD core reconfigures the SERCOM on every transaction.
+- Every radio transaction upsets the card (5e fails): fix the card's CS wiring
+  (meter check); Phase 1's re-init-and-retry is a stopgap until then.
 - H1 tied to power/contact on the breadboard: a hardware change (wiring, decoupling
   near the card socket), recorded in the BUG entry; Phases 1-2 make recurrences
   visible and self-recovering.
