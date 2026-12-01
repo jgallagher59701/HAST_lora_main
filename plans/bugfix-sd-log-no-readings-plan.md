@@ -166,6 +166,13 @@ without a reset also does it. Next:
   `endTransaction()`), then run the append test. Fails → any SPI transaction to
   the radio reaches the card: a CS/bus wiring fault. Works → the trigger is
   radio power or reset, not the SPI traffic.
+  Result (2026-11-30): version 0x12 read back, and the following append
+  **failed** (CMD18, R1 0x09). Any SPI traffic addressed to the radio upsets the
+  card; a bus/hardware fault.
+- **Swap tests (cheapest next step):** repeat the 5g build with (1) a different
+  SD card, preferably another brand, then (2) a different SD breakout or socket.
+  If the problem follows the card, replace the card (and note the brand/model to
+  avoid); if it follows the breakout, replace or rework it.
 - **Definitive, if a logic analyzer or scope is available:** watch the card's
   CS (at the socket) and pin 8 together during a radio transaction.
 
@@ -208,8 +215,10 @@ TBD until Phase 0 runs. Candidates by outcome:
 
 - ~~Radio init upsets the card once: start the SD card after the radio.~~ Ruled
   out by 5e (2026-11-30): RX/ACK traffic upsets it too.
-- Every radio transaction upsets the card (5e): find and fix the wiring fault
-  (meter check 2, 5g). Until then, Phase 1's re-init-and-retry is a working
+- Every bus transaction to another device upsets the card (5e, 5g): find and fix
+  the hardware fault (swap tests, scope). A further hardware option, if no part
+  is at fault: put the SD card on its own SPI bus (the SAMD21 has spare
+  SERCOMs). That is a hardware change and needs its own decision. Until then, Phase 1's re-init-and-retry is a working
   stopgap (5d showed every write succeeds after a re-init). If no wiring
   fault is found, consider making re-init before every write the permanent
   firmware behavior, and record that decision in an ADR.

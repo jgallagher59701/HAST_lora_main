@@ -112,7 +112,7 @@ the forwarder started and didn't reboot during the run (no startup banner,
 continuous RFM95 packet counts). Whether the red status LED (13) was latched is not
 recorded.
 
-**Root cause:** Silent-loss mechanism found (failed sector read after the radio starts, unchecked by `log_data()`). Trigger found: radio SPI activity (init, and RX/ACK in the loop) leaves the card in a reset/confused state until `sd.begin()` runs again. Why the card takes part in the radio's traffic (suspected CS bridged to the radio's CS) is still open. Code path read in `src/main-node.cc`; what is
+**Root cause:** Silent-loss mechanism found (failed sector read after the radio starts, unchecked by `log_data()`). Trigger found: any SPI traffic to another device on the shared bus (5g: plain register reads to the RFM95) leaves the card in a reset/confused state until `sd.begin()` runs again. The hardware fault behind it (card, breakout, or CS integrity on the breadboard) is still open; a static CS bridge is ruled out. Code path read in `src/main-node.cc`; what is
 established, ruled out and still open:
 
 - *Established — writes can fail with no message.* `log_data()` (line 196) reports a
@@ -245,6 +245,24 @@ established, ruled out and still open:
     A static bridge between the two chip-selects is ruled out. Still open:
     whether the radio's SPI traffic itself or the radio's power/mode changes
     upset the card (plan step 5g).
+  - *5g result (2026-11-30):* before any radio reset or RadioHead init, 20
+    hand-made SPI reads of the RFM95 version register (pin 8 as CS, 1 MHz,
+    mode 0; read back 0x12, so they reached the radio) were enough to make the
+    next append fail the same way (CMD18, R1 0x09). **Any SPI traffic on the
+    shared bus addressed to another device upsets the card, even though the
+    card's CS is driven high.** Radio power, reset and mode changes are not
+    needed. Software looks correct: SdFat runs the card in shared mode
+    (`SdFat.h:72-74`) and `spiStop()` drives CS high and sends one 0xFF so the
+    card releases MISO (`SdSpiCard.cpp:592-600`); the hand-made 5g transaction
+    holds the card's CS high throughout.
+  - **Conclusion so far:** the root cause is at the hardware/bus level: the card
+    behaves as if selected while another device uses the bus. Candidates: the
+    card itself (some cards misbehave if clocked while deselected), the
+    breakout (CS buffer/pull-up, or its supply when fed 3.3 V), or a CS dip
+    during bus activity from ground bounce or crosstalk on the breadboard (a
+    static meter reading can't show it). The firmware's part is that
+    `log_data()` never notices the failed read, so every reading is lost
+    silently.
   - Library note: this diagnostic build resolved `greiman/SdFat@^2.1.2` to 2.3.1
     (fresh worktree); the main checkout's build uses 2.2.2. The symptom is the
     same on both. The dependency is not pinned to an exact version, as CLAUDE.md
