@@ -17,9 +17,11 @@ whatever Phase 0 finds, then fixes the cause Phase 0 identifies (Phase 3).
 
 ## Root cause
 
-Narrowed: Phase 0's bench check confirmed H1 (`open()` succeeds, the reading
-is lost silently in `println()`/`close()`) on the first reading after boot. The
-failing step and its cause are still open. Full analysis in `docs/bugs/BUG-LOG.md` (BUG-002). In short:
+Found (Phase 0, 2026-11-30): the original SD card misbehaves on the shared SPI
+bus. SPI traffic to the RFM95 while the card is deselected leaves it unable to
+read sectors until it is re-initialized, so every append after the radio starts
+fails; a different card works in the same hardware. `log_data()` ignores the
+failed `println()` and the "ok" `close()`, so the loss was silent. Full analysis in `docs/bugs/BUG-LOG.md` (BUG-002). In short:
 
 - `log_data()` (`src/main-node.cc:196`) reports failure only when `file.open()`
   fails. `file.println()` and `file.close()` results are ignored. The data, the
@@ -173,6 +175,10 @@ without a reset also does it. Next:
   SD card, preferably another brand, then (2) a different SD breakout or socket.
   If the problem follows the card, replace the card (and note the brand/model to
   avoid); if it follows the breakout, replace or rework it.
+  Result (2026-11-30): **with a different SD card, every append worked**, including
+  after the radio reads, after radio init without re-init, and after RX/ACK in
+  the loop. The fault follows the card. Phase 0 is complete; the breakout swap
+  and scope check aren't needed.
 - **Definitive, if a logic analyzer or scope is available:** watch the card's
   CS (at the socket) and pin 8 together during a radio transaction.
 
@@ -211,7 +217,15 @@ reporting a timeout, which is why it is in this fix and not a separate task.
 
 ### Phase 3 — Fix the cause found in Phase 0 (BUG-002, FR-002)
 
-TBD until Phase 0 runs. Candidates by outcome:
+**Outcome (2026-11-30): replace the SD card.** The fault follows the card. Record
+the bad card's brand/model in BUG-002 (TBD) so it isn't reused, and keep the
+replacement in the main node. No firmware change is needed for the cause
+itself. Phases 1-2 still matter: a card that misbehaves the same way in the
+field must produce an error and the fault LED, and recover by re-init, rather
+than lose readings silently. Phase 1's re-init-and-retry would have saved every
+reading with the original card (5d).
+
+Candidates that were considered before the swap test (kept for the record):
 
 - ~~Radio init upsets the card once: start the SD card after the radio.~~ Ruled
   out by 5e (2026-11-30): RX/ACK traffic upsets it too.
@@ -275,7 +289,9 @@ If Phase 3 needs a firmware change beyond these, revise this plan first.
 
 ## Open questions
 
-- Phase 0's result decides Phase 3; this plan stays `Draft` until then.
+- Brand/model of the failing and the replacement SD cards (for BUG-002).
+- Should the card type be written down (e.g. an IC or a note in the hardware
+  docs) so a field unit doesn't get a card that misbehaves on a shared bus?
 - Which SD socket holds the card on the breadboard (a FeatherWing on CS 10, or the
   TFT breakout's socket)? If the TFT breakout has a socket that is unused, is its CS
   pulled up?

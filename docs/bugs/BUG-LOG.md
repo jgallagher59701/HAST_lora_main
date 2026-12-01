@@ -112,7 +112,7 @@ the forwarder started and didn't reboot during the run (no startup banner,
 continuous RFM95 packet counts). Whether the red status LED (13) was latched is not
 recorded.
 
-**Root cause:** Silent-loss mechanism found (failed sector read after the radio starts, unchecked by `log_data()`). Trigger found: any SPI traffic to another device on the shared bus (5g: plain register reads to the RFM95) leaves the card in a reset/confused state until `sd.begin()` runs again. The hardware fault behind it (card, breakout, or CS integrity on the breadboard) is still open; a static CS bridge is ruled out. Code path read in `src/main-node.cc`; what is
+**Root cause:** Found (2026-11-30). The original SD card misbehaves on a shared SPI bus: traffic to the RFM95 while the card is deselected leaves it unable to read until `sd.begin()` runs again, so every append after the radio starts fails. A different card works. `log_data()` doesn't check `println()`/`close()`, so the loss was silent. Investigation notes follow. Code path read in `src/main-node.cc`; what is
 established, ruled out and still open:
 
 - *Established — writes can fail with no message.* `log_data()` (line 196) reports a
@@ -263,6 +263,22 @@ established, ruled out and still open:
     static meter reading can't show it). The firmware's part is that
     `log_data()` never notices the failed read, so every reading is lost
     silently.
+  - *Card swap (2026-11-30):* same 5g build, different SD card (brand/model of
+    both cards: TBD). Every append worked: after the 20 radio reads, after
+    radio init with no re-init, and for a data message, a time request (with
+    its ACK transmit) and another data message (sizes 105 → 148 → 186 → 236 →
+    284 → 302 → 347). **The fault follows the card.**
+  - **Root cause:** the original SD card doesn't ignore the bus while
+    deselected. SPI traffic to the RFM95 on the shared bus (with the card's CS
+    high) puts it into a confused or reset state, so the next sector read
+    fails. Because the first `log_data()` after boot is always preceded by
+    radio traffic (radio init, then RX and the ACK), every reading in the
+    29 h run was lost; the header survived only because it is written before
+    the radio starts. `log_data()` then hid the failure: it ignores the result
+    of `println()` (0 bytes, read error) and `close()` ("ok", since nothing was
+    dirty), so no message was printed and the fault LED stayed off (FR-010,
+    FR-011 not met in practice). The breakout and wiring are not at fault as
+    far as tested (CS continuity, no bridges, works with another card).
   - Library note: this diagnostic build resolved `greiman/SdFat@^2.1.2` to 2.3.1
     (fresh worktree); the main checkout's build uses 2.2.2. The symptom is the
     same on both. The dependency is not pinned to an exact version, as CLAUDE.md
