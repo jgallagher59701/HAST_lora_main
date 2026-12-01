@@ -156,6 +156,9 @@ without a reset also does it. Next:
   pin 8 (the radio's CS) — must be open. Also check the card's CS against the
   other nearby pins (4, 3, 5, 6, 9) and that its SCK/MOSI/MISO go only to the
   SPI pins.
+  Result (2026-11-30, user): no continuity between the card's CS / pin 10 and
+  any other pin, including every RFM95 pin on the board (pin 8 itself isn't
+  broken out). A static CS bridge is ruled out.
 - **5g, radio SPI traffic alone:** in `setup()`, before radio init and right
   after the first append test, read the RFM95 version register by hand
   (`SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE0))`, pin 8

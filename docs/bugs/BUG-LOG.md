@@ -240,6 +240,11 @@ established, ruled out and still open:
     suspect is a bridge between the card's CS and the radio's CS (pin 8),
     e.g. a shared breadboard row: both read 3.3 V at idle, so a static check
     wouldn't show it.
+  - *Meter check 2 (2026-11-30, user):* no continuity between pin 10 / the
+    card's CS and any other pin, including all the RFM95's pins on the board.
+    A static bridge between the two chip-selects is ruled out. Still open:
+    whether the radio's SPI traffic itself or the radio's power/mode changes
+    upset the card (plan step 5g).
   - Library note: this diagnostic build resolved `greiman/SdFat@^2.1.2` to 2.3.1
     (fresh worktree); the main checkout's build uses 2.2.2. The symptom is the
     same on both. The dependency is not pinned to an exact version, as CLAUDE.md
