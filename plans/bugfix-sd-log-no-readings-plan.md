@@ -292,6 +292,5 @@ If Phase 3 needs a firmware change beyond these, revise this plan first.
 - Brand/model of the failing and the replacement SD cards (for BUG-002).
 - Should the card type be written down (e.g. an IC or a note in the hardware
   docs) so a field unit doesn't get a card that misbehaves on a shared bus?
-- Which SD socket holds the card on the breadboard (a FeatherWing on CS 10, or the
-  TFT breakout's socket)? If the TFT breakout has a socket that is unused, is its CS
-  pulled up?
+- (Answered 2026-11-30: the card is on a separate Adafruit microSD breakout on
+  CS 10.)
