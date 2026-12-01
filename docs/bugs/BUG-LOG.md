@@ -112,7 +112,7 @@ the forwarder started and didn't reboot during the run (no startup banner,
 continuous RFM95 packet counts). Whether the red status LED (13) was latched is not
 recorded.
 
-**Root cause:** Silent-loss mechanism found (failed sector read after the radio starts, unchecked by `log_data()`). Trigger found: `rf95_manager.init()` leaves the card unable to read until `sd.begin()` runs again. Why the radio's init upsets the card (CS wiring vs reset pulse) is still open. Code path read in `src/main-node.cc`; what is
+**Root cause:** Silent-loss mechanism found (failed sector read after the radio starts, unchecked by `log_data()`). Trigger found: radio SPI activity (init, and RX/ACK in the loop) leaves the card in a reset/confused state until `sd.begin()` runs again. Why the card takes part in the radio's traffic (suspected CS bridged to the radio's CS) is still open. Code path read in `src/main-node.cc`; what is
 established, ruled out and still open:
 
 - *Established — writes can fail with no message.* `log_data()` (line 196) reports a
@@ -221,6 +221,25 @@ established, ruled out and still open:
     unlikely. A static meter reading can't show a short dip while the radio is
     active, so CS isn't fully ruled out; the RFM95 reset pulse and supply
     disturbance during radio init move up the list.
+  - *5e result (2026-11-30):* one `sd.begin()` after radio init made the next
+    append work (line on the card, size 378 → 428). Then the first write after
+    a packet was received and acknowledged failed again: `println` 0 bytes, read
+    error, card error 0x0C (CMD18) with R1 0x09 (idle + command CRC error), and
+    the same for the following data message. **So ongoing radio activity (RX,
+    the ISR's register reads, the ACK transmit) upsets the card too, not just
+    radio init.** Moving SD start-up after radio init is not a fix. A
+    re-init before each write (5d) is a working stopgap.
+  - What the card's replies say: the idle bit means the card went back to its
+    post-reset idle state. A card that lost power comes back in SD-bus mode
+    and doesn't answer SPI commands at all (SdFat would read 0xFF), so this
+    isn't a brownout; it fits the card receiving a reset (CMD0-like) frame,
+    i.e. taking part in the radio's SPI traffic. Radio SPI already runs at
+    RadioHead's default 1 MHz, so fast-edge signal integrity is unlikely. The
+    leading explanation is that the card's CS is pulled low while the radio is
+    selected. With pin 10 confirmed connected and high at idle, the next
+    suspect is a bridge between the card's CS and the radio's CS (pin 8),
+    e.g. a shared breadboard row: both read 3.3 V at idle, so a static check
+    wouldn't show it.
   - Library note: this diagnostic build resolved `greiman/SdFat@^2.1.2` to 2.3.1
     (fresh worktree); the main checkout's build uses 2.2.2. The symptom is the
     same on both. The dependency is not pinned to an exact version, as CLAUDE.md

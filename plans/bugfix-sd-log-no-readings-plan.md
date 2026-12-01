@@ -144,7 +144,27 @@ Remaining Phase 0 checks, to choose the Phase 3 fix:
   before radio init, pulse `RFM95_RST` alone (no `rf95_manager.init()`), then
   run the append test.
 - **Meter check (unchanged):** the card's CS at the socket with the node idle,
-  and continuity from Feather pin 10.
+  and continuity from Feather pin 10. Result (2026-11-30): connected, 3.3 V at idle.
+
+**5e result (2026-11-30):** one re-init after radio init fixed the setup append,
+but the first write after a received and acknowledged packet failed again
+(CMD18, R1 0x09: idle + CRC error). Ongoing radio activity upsets the card, not
+only radio init. 5f (reset pulse alone) is dropped, because RX/ACK traffic
+without a reset also does it. Next:
+
+- **Meter check 2 (power off):** continuity between the card's CS and Feather
+  pin 8 (the radio's CS) — must be open. Also check the card's CS against the
+  other nearby pins (4, 3, 5, 6, 9) and that its SCK/MOSI/MISO go only to the
+  SPI pins.
+- **5g, radio SPI traffic alone:** in `setup()`, before radio init and right
+  after the first append test, read the RFM95 version register by hand
+  (`SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE0))`, pin 8
+  low, `SPI.transfer(0x42)`, `SPI.transfer(0)`, pin 8 high,
+  `endTransaction()`), then run the append test. Fails → any SPI transaction to
+  the radio reaches the card: a CS/bus wiring fault. Works → the trigger is
+  radio power or reset, not the SPI traffic.
+- **Definitive, if a logic analyzer or scope is available:** watch the card's
+  CS (at the socket) and pin 8 together during a radio transaction.
 
 ### Phase 1 — Make every SD failure visible and per-write (FR-002, FR-010, FR-011, NFR-004, BUG-002)
 
@@ -183,12 +203,13 @@ reporting a timeout, which is why it is in this fix and not a separate task.
 
 TBD until Phase 0 runs. Candidates by outcome:
 
-- Radio init upsets the card once (5e passes): start the SD card after the radio
-  (move `sd.begin()`/`write_header()` after `rf95_manager.init()`) and confirm
-  with a soak run. `SPI.begin()` reconfiguration is ruled out as the
-  mechanism; the SAMD core reconfigures the SERCOM on every transaction.
-- Every radio transaction upsets the card (5e fails): fix the card's CS wiring
-  (meter check); Phase 1's re-init-and-retry is a stopgap until then.
+- ~~Radio init upsets the card once: start the SD card after the radio.~~ Ruled
+  out by 5e (2026-11-30): RX/ACK traffic upsets it too.
+- Every radio transaction upsets the card (5e): find and fix the wiring fault
+  (meter check 2, 5g). Until then, Phase 1's re-init-and-retry is a working
+  stopgap (5d showed every write succeeds after a re-init). If no wiring
+  fault is found, consider making re-init before every write the permanent
+  firmware behavior, and record that decision in an ADR.
 - H1 tied to power/contact on the breadboard: a hardware change (wiring, decoupling
   near the card socket), recorded in the BUG entry; Phases 1-2 make recurrences
   visible and self-recovering.
