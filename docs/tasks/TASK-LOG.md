@@ -446,7 +446,7 @@ time held after reflashing with `ADJUST_TIME=0` and power-cycling, and the
 ## TASK-010 — Pin exact library and platform versions in `platformio.ini`
 
 **Category:** Dependency Update
-**Status:** Plan Ready
+**Status:** In Progress
 **Created:** 2026-12-01
 **Plan:** `plans/task-pin-lib-deps-plan.md`
 **Related requirements/constraints:** IC-006 lists "Pinned dependencies in
@@ -477,3 +477,23 @@ version; `DS3231-set-time/platformio.ini`; the `Soil_Sensor_Common` submodule
 build on 2026-11-30 resolved SdFat 2.3.1 and newer Adafruit libraries; firmware
 from both was flashed during debugging, so which libraries a given build used
 depended on when its `.pio` was created.
+
+**Work Log**
+
+**2026-12-01** — Implemented `plans/task-pin-lib-deps-plan.md` on `jhrg/pin-lib-deps`.
+- `platformio.ini`: the six `lib_deps_external` caret ranges are now exact
+  versions (SdFat 2.3.1, RadioHead 1.120, RTClib 2.1.4, ST7735/ST7789 1.12.0, GFX
+  1.13.0, BusIO 1.17.4); `atmelsam@8.1.0` in `adafruit_feather_m0`, `zeroUSB`,
+  `debugZeroUSB`; `native@1.2.1` in `native`. `esp12e` left as is.
+
+Checks: `@^` in `platformio.ini` 6 → 0; pinned `platform` lines 0 → 4; only
+`platformio.ini` changed. From an empty `.pio`, every `library.properties`
+version matches its pin, and `idedata.json` includes `Adafruit GFX
+Library@1.13.0` (2.0.0 is still installed by ST7735's `depends=`, not linked).
+`pio run -e adafruit_feather_m0`: RAM 9752 B, flash 73232 B, and `firmware.bin`
+is byte-identical (`cmp`) to the 2026-11-30 BUG-002 bench build
+(`quizzical-hofstadter-7afb63`, whose `src/`, `lib/`, `include/` match `main`).
+`pio test -e native`: 12/12 pass. `pio run -e zeroUSB` fails with `va_start`
+undeclared in `src/print.cc` — also fails with `main`'s unpinned
+`platformio.ini`, so it predates this task (not a maintained target, IC-001).
+Not done: hardware flash (plan step 5, optional).
