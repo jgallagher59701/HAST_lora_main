@@ -328,3 +328,7 @@ If Phase 3 needs a firmware change beyond these, revise this plan first.
   - Verification 3 passes; the bad-card run shows the Phase 1 retry recovers
     every line that BUG-002 lost. Not yet run: Verification 4's card-pull
     test, the soak (Verification 5), and Phase 2.
+- 2026-12-01 — Phase 2 implemented: removed the `noInterrupts()`/`interrupts()`
+  pairs from `SdFatSink` in `src/main-node.cc` (the last ones around SD calls),
+  with a comment saying why. Firmware builds; native tests pass (12/12). Needs
+  a bench check (Verification 3-4) on the new build.

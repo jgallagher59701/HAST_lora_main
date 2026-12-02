@@ -165,15 +165,18 @@ char *iso8601_date_time(DateTime &t) {
 }
 // SdFat implementation of the logger's card/file operations (BUG-002). The
 // policy (check every step, re-init and retry, skip only the failed line) is
-// in SdLogger, which is unit-tested on the host. The noInterrupts() pairs are
-// unchanged from the previous log_data(); removing them is plan Phase 2.
+// in SdLogger, which is unit-tested on the host.
+//
+// No noInterrupts() around SdFat calls: with interrupts off, millis() stops
+// and SdFat's timeouts never expire, so a wedged card would hang the node
+// instead of returning an error. The radio's interrupt is already masked
+// inside every SPI transaction because RH_RF95::init() calls
+// spiUsingInterrupt() (BUG-002, plan Phase 2).
 class SdFatSink : public LogSink {
 public:
     bool open_append(const char *file_name) override {
-        noInterrupts();
         bool ok = file.open(file_name, O_WRONLY | O_CREAT | O_APPEND);
         d_file_error = ok ? 0 : file.getError();
-        interrupts();
         return ok;
     }
 
@@ -181,18 +184,14 @@ public:
     // error, is a failure. A failed sector read before an append shows up
     // here as 0 bytes and a read error (BUG-002).
     bool write_line(const char *text) override {
-        noInterrupts();
         size_t written = file.println(text);
         uint8_t error = file.getError();
-        interrupts();
         d_file_error = error;
         return written == strlen(text) + 2 && error == 0;
     }
 
     bool close() override {
-        noInterrupts();
         bool ok = file.close();
-        interrupts();
         if (!ok)
             d_file_error = file.getError();
         return ok;
