@@ -217,9 +217,9 @@ reporting a timeout, which is why it is in this fix and not a separate task.
 
 ### Phase 3 — Fix the cause found in Phase 0 (BUG-002, FR-002)
 
-**Outcome (2026-11-30): replace the SD card.** The fault follows the card. Record
-the bad card's brand/model in BUG-002 (TBD) so it isn't reused, and keep the
-replacement in the main node. No firmware change is needed for the cause
+**Outcome (2026-11-30): replace the SD card.** The fault follows the card. The bad
+card is a Swissbit 2 GB microSD (recorded in BUG-002 so it isn't reused); the
+replacement, a SanDisk Ultra 16 GB, stays in the main node. No firmware change is needed for the cause
 itself. Phases 1-2 still matter: a card that misbehaves the same way in the
 field must produce an error and the fault LED, and recover by re-init, rather
 than lose readings silently. Phase 1's re-init-and-retry would have saved every
@@ -289,7 +289,8 @@ If Phase 3 needs a firmware change beyond these, revise this plan first.
 
 ## Open questions
 
-- Brand/model of the failing and the replacement SD cards (for BUG-002).
+- (Answered 2026-12-01: failing card Swissbit 2 GB microSD; replacement
+  SanDisk Ultra 16 GB.)
 - Should the card type be written down (e.g. an IC or a note in the hardware
   docs) so a field unit doesn't get a card that misbehaves on a shared bus?
 - (Answered 2026-11-30: the card is on a separate Adafruit microSD breakout on

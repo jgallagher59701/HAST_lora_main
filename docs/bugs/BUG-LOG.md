@@ -263,8 +263,8 @@ established, ruled out and still open:
     static meter reading can't show it). The firmware's part is that
     `log_data()` never notices the failed read, so every reading is lost
     silently.
-  - *Card swap (2026-11-30):* same 5g build, different SD card (brand/model of
-    both cards: TBD). Every append worked: after the 20 radio reads, after
+  - *Card swap (2026-11-30):* same 5g build, different SD card (failing card: Swissbit
+    2 GB microSD; replacement: SanDisk Ultra 16 GB). Every append worked: after the 20 radio reads, after
     radio init with no re-init, and for a data message, a time request (with
     its ACK transmit) and another data message (sizes 105 → 148 → 186 → 236 →
     284 → 302 → 347). **The fault follows the card.**
