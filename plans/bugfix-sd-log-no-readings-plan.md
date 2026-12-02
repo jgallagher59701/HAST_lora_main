@@ -337,3 +337,8 @@ If Phase 3 needs a firmware change beyond these, revise this plan first.
   after a reset, readings are logged and the LED is off. (An earlier report of
   the LED lit with the good card came from swapping cards without a reset, so
   the latch from the bad-card run was still set, as designed.)
+- 2026-12-01 — Phase 2 bench check (firmware `1d8bb4e`, user): card-pull test
+  passed: with the card removed the node kept running and receiving, and
+  logging resumed after reinserting the card, without a reset (Verification 4).
+  Remaining: the ≥24 h soak with the forwarder (Verification 5) and the bad
+  card's brand/model for BUG-002.
