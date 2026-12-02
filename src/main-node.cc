@@ -23,6 +23,7 @@
 #include <SdFat.h>
 #include <Wire.h>
 
+#include "SdLogger.h"
 #include "TFTDisplay.h"
 #include "data_packet.h"
 #include "messages.h"
@@ -162,73 +163,108 @@ char *iso8601_date_time(DateTime &t) {
 
     return date_time_str;
 }
+// SdFat implementation of the logger's card/file operations (BUG-002). The
+// policy (check every step, re-init and retry, skip only the failed line) is
+// in SdLogger, which is unit-tested on the host.
+//
+// No noInterrupts() around SdFat calls: with interrupts off, millis() stops
+// and SdFat's timeouts never expire, so a wedged card would hang the node
+// instead of returning an error. The radio's interrupt is already masked
+// inside every SPI transaction because RH_RF95::init() calls
+// spiUsingInterrupt() (BUG-002, plan Phase 2).
+class SdFatSink : public LogSink {
+public:
+    bool open_append(const char *file_name) override {
+        bool ok = file.open(file_name, O_WRONLY | O_CREAT | O_APPEND);
+        d_file_error = ok ? 0 : file.getError();
+        return ok;
+    }
+
+    // println() appends "\r\n"; anything short of the whole line, or a file
+    // error, is a failure. A failed sector read before an append shows up
+    // here as 0 bytes and a read error (BUG-002).
+    bool write_line(const char *text) override {
+        size_t written = file.println(text);
+        uint8_t error = file.getError();
+        d_file_error = error;
+        return written == strlen(text) + 2 && error == 0;
+    }
+
+    bool close() override {
+        bool ok = file.close();
+        if (!ok)
+            d_file_error = file.getError();
+        return ok;
+    }
+
+    bool reinit() override {
+        return sd.begin(SD_CS, SPI_HALF_SPEED);
+    }
+
+    uint8_t card_error() override {
+        return sd.card() ? sd.card()->errorCode() : 0;
+    }
+
+    uint8_t file_error() override {
+        return d_file_error;
+    }
+
+private:
+    uint8_t d_file_error = 0;
+};
+
+SdFatSink sd_sink;
+SdLogger sd_logger(sd_sink, false);  // card state set in setup()
+
+/**
+    @brief Print what went wrong with an SD log write, and latch the fault LED.
+    Prints nothing for a line saved on the first attempt.
+    @param result returned by SdLogger::append_line()
+*/
+void report_sd_log_result(const SdLogResult &result) {
+    switch (result.status) {
+        case SdLogStatus::saved:
+            return;
+
+        case SdLogStatus::saved_after_retry:
+            print("SD log: %s failed (card error 0x%02x, file error 0x%02x); card re-initialized, line saved on retry.\n",
+                  sd_log_step_name(result.failed_step), result.card_error, result.file_error);
+            break;
+
+        case SdLogStatus::not_saved:
+            print("SD log: %s failed (card error 0x%02x, file error 0x%02x); retry failed, line not saved.\n",
+                  sd_log_step_name(result.failed_step), result.card_error, result.file_error);
+            break;
+
+        case SdLogStatus::card_unavailable:
+            print("SD log: card unavailable (re-init failed, card error 0x%02x); line not saved.\n",
+                  result.card_error);
+            break;
+    }
+
+    // Latch the status LED for any SD failure, recovered or not, so a card
+    // that needs re-inits to work is noticed (FR-010).
+    sd_card_error = true;
+}
+
+/**
+    @brief log data
+    Append data as one line of the log. Failures are reported on serial and
+    latch the fault LED; only the failed line is skipped (FR-002, FR-011, NFR-004).
+    @param file_name open for append
+    @param data write this char string
+*/
+void log_data(const char *file_name, const char *data) {
+    report_sd_log_result(sd_logger.append_line(file_name, data));
+}
+
 /**
     @brief Write a header for the new log file.
     @param file_name open/create this file, append if it exists
 */
 void write_header(const char *file_name) {
-    if (!sd_card_status)
-        return;
-
-    noInterrupts();  // disable interrupts
-
-    if (!file.open(file_name, O_WRONLY | O_CREAT | O_APPEND)) {
-        print("Couldn't write file header");
-        sd_card_status = false;
-        sd_card_error = true;
-        interrupts();  // enable interrupts
-        return;
-    }
-
-    file.println(F("# Start Log"));
-    file.println(F("Node, Message, Time, Battery V, Last TX Dur ms, Temp C, Hum %, Status"));
-    file.close();
-
-    interrupts();  // enable interrupts
-}
-
-/**
-    @brief log data
-    write data to the log, append a new line
-    @param file_name open for append
-    @param data write this char string
-*/
-void log_data(const char *file_name, const char *data) {
-    if (!sd_card_status)
-        return;
-
-    noInterrupts();  // disable interrupts
-    bool opened = file.open(file_name, O_WRONLY | O_CREAT | O_APPEND);
-    interrupts();  // enable interrupts
-
-    if (!opened) {
-        // The card may have wedged since it was last used successfully;
-        // re-init it and retry once before giving up. jhrg 9/12/26
-        print("Failed to log data, error: 0x%02x. Re-initializing the SD card.\n", file.getError());
-
-        if (!sd.begin(SD_CS, SPI_HALF_SPEED)) {
-            sd.initErrorPrint(&Serial);
-            sd_card_status = false;
-            sd_card_error = true;
-            return;
-        }
-
-        noInterrupts();
-        opened = file.open(file_name, O_WRONLY | O_CREAT | O_APPEND);
-        interrupts();
-
-        if (!opened) {
-            print("Failed to log data after SD card re-init.\n");
-            sd_card_status = false;
-            sd_card_error = true;
-            return;
-        }
-    }
-
-    noInterrupts();
-    file.println(data);
-    file.close();
-    interrupts();
+    log_data(file_name, "# Start Log");
+    log_data(file_name, "Node, Message, Time, Battery V, Last TX Dur ms, Temp C, Hum %, Status");
 }
 
 void status_on() {
@@ -336,7 +372,9 @@ void setup() {
         status_on();
     }
 
-    // Write data header.
+    // Write data header. If the card didn't start, the logger re-inits it
+    // before each line, so logging resumes if the card comes back (NFR-004).
+    sd_logger.set_card_ok(sd_card_status);
     write_header(FILE_NAME);
 
     Serial.print(F("Starting receiver..."));
