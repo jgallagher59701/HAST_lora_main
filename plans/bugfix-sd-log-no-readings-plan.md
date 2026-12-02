@@ -317,3 +317,14 @@ If Phase 3 needs a firmware change beyond these, revise this plan first.
     are pre-existing in `send_response()`. No `.clang-format` is committed in
     the repo, so no formatter was run.
   - Not yet done: bench verification (Verification 3-4), Phase 2.
+- 2026-12-01 — Phase 1 bench check (firmware `75acdb5`, user):
+  - Original (bad) card: the first write after radio traffic failed on each
+    line and printed `SD log: write failed (card error 0x0c, file error 0x01);
+    card re-initialized, line saved on retry.` for the time request and for the
+    data message. Both lines are on the card after a fresh header. LED 13
+    state not reported.
+  - Replacement card: no `SD log:` lines; header, the time request and the data
+    message are on the card.
+  - Verification 3 passes; the bad-card run shows the Phase 1 retry recovers
+    every line that BUG-002 lost. Not yet run: Verification 4's card-pull
+    test, the soak (Verification 5), and Phase 2.
