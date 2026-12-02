@@ -332,3 +332,8 @@ If Phase 3 needs a firmware change beyond these, revise this plan first.
   pairs from `SdFatSink` in `src/main-node.cc` (the last ones around SD calls),
   with a comment saying why. Firmware builds; native tests pass (12/12). Needs
   a bench check (Verification 3-4) on the new build.
+- 2026-12-01 — LED check (firmware `75acdb5`, user): with the bad card LED 13
+  stays lit after the recovered write failures (FR-010). With the good card,
+  after a reset, readings are logged and the LED is off. (An earlier report of
+  the LED lit with the good card came from swapping cards without a reset, so
+  the latch from the bad-card run was still set, as designed.)
