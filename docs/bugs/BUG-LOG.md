@@ -290,3 +290,36 @@ established, ruled out and still open:
      then Reproduction / Expected / Actual / Root Cause. A bug with no reproduction
      steps yet is a symptom report, not a bug entry — get concrete steps before
      assigning an ID if at all possible. -->
+
+---
+
+## BUG-003 — `zeroUSB` firmware build fails: `va_start` not declared in `src/print.cc`
+
+**Severity:** TBD
+**Status:** Open
+**Reported:** 2026-12-02
+**Related requirements:** NFR-008 (Could, Proposed) — firmware builds on the
+RocketScream Mini Ultra Pro, which is what the `zeroUSB` / `debugZeroUSB` envs
+target. IC-001 — RocketScream isn't a maintained target today, so this doesn't
+affect the deployed Feather M0 build.
+**Fix plan:** TBD
+
+**Reproduction steps:**
+1. On `main` (unpinned `platformio.ini`) or on `jhrg/pin-lib-deps` (TASK-010,
+   `atmelsam@8.1.0`), with `lib/soil_sensor_common` checked out.
+2. Run `pio run -e zeroUSB`.
+
+**Expected behavior:** The `zeroUSB` environment builds, as `adafruit_feather_m0`
+does from the same sources.
+
+**Actual behavior:** Compilation stops in `src/print.cc`:
+`error: 'va_start' was not declared in this scope` (lines 27 and 40) and the same
+for `va_end` (lines 29 and 43). `[FAILED]`. Seen 2026-12-01 while verifying
+TASK-010; the failure is the same with and without TASK-010's pins, so they didn't
+cause it. `debugZeroUSB` uses the same board and sources and wasn't built.
+
+**Root cause:** TBD — not investigated. Observation only: `src/print.cc` includes
+just `<Arduino.h>` and no `<stdarg.h>` / `<cstdarg>`; the `zeroUSB` board builds
+against `framework-arduino-samd` while the Feather uses
+`framework-arduino-samd-adafruit`, so the Adafruit core may pull in `<stdarg.h>`
+indirectly where the stock core doesn't. Unconfirmed.
