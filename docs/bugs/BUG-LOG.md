@@ -79,7 +79,7 @@ path is therefore correct, and only the terminal echo shows the misleading raw l
 ## BUG-002 — Main node's SD log holds only the boot header; no readings logged over a 29 h run
 
 **Severity:** High
-**Status:** Fix Planned
+**Status:** Done
 **Reported:** 2026-11-29
 **Related requirements:** FR-002 (logs each `data_message` to the SD card), FR-003 and
 FR-005 (text and `time_request` logging use the same `log_data()` path), UC-001 step 6

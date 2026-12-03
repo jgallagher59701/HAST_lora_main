@@ -446,7 +446,7 @@ time held after reflashing with `ADJUST_TIME=0` and power-cycling, and the
 ## TASK-010 — Pin exact library and platform versions in `platformio.ini`
 
 **Category:** Dependency Update
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-01
 **Plan:** `plans/task-pin-lib-deps-plan.md`
 **Related requirements/constraints:** IC-006 lists "Pinned dependencies in

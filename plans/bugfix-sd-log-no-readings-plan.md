@@ -1,7 +1,7 @@
 # Bugfix Plan: Main node's SD log holds only the boot header
 
 **Bug:** BUG-002
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-11-29
 
 ## Summary
