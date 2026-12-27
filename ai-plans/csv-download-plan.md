@@ -231,3 +231,17 @@ backs parallel fetching, so it's flagged rather than planned.
 
 Recorded that the user accepts the sequential whole-bucket download time, so no open
 questions remain. Committed the plan and the FEAT-001 entry on `jhrg/csv-download`.
+
+### 2026-12-26 20:19 MST: Phase 1 implemented
+
+**Prompt:**
+
+> start implementing all phases until you reach a point where you need me. Commit each
+> phase before moving to the next one.
+
+Installed Homebrew python@3.11 (with the user's OK) and created `.venv`. The
+baseline was 69 host and 20 cloud tests passing. Added `list_children` to the
+`ObjectStore` protocol, `MemoryStore` and `S3Store` (a Delimiter listing), with
+tests in `host/tests/test_store_children.py` (memory and moto agree, plus
+pagination). Host 80 and cloud 20 tests pass; ruff is clean. Step 5 (live IAM check)
+is deferred to Phase 4's live check.
