@@ -255,3 +255,18 @@ discovered with `list_children`, so excluded nodes are never listed or fetched.
 Output is sorted by (site, time, node, message). The existing signature and tests
 are unchanged. Added 15 tests to `host/tests/test_reader.py`. Host 95 and cloud 20
 tests pass; ruff is clean.
+
+### 2026-12-26 20:21 MST: Phase 3 implemented
+
+Extended `hast-read` (`host/hast_ingest/read_cli.py`):
+- `--bucket` falls back to `$HAST_BUCKET`.
+- `--site`, `--from` and `--to` are optional; `--from` alone still means that
+  date only.
+- `--node` can be repeated, and `--exclude-node` is new (repeatable, can't be
+  combined with `--node`). Both need `--site` and take 1–15 (IC-005).
+- `--output FILE` is opened only after the store has been read, so a store error
+  leaves no file behind.
+
+Added 18 tests to `host/tests/test_reader.py`, covering usage errors, the env
+fallback, selections, `--output` and the error paths. Host 113 and cloud 20 tests
+pass; ruff is clean.

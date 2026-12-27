@@ -4,6 +4,7 @@ Run against the in-memory store and moto's mock S3. Access-control checks agains
 real bucket are in cloud/scripts/check-reader-access.sh (NFR-012).
 """
 
+import csv
 import io
 import json
 import sys
@@ -314,6 +315,126 @@ def test_hast_read_success_exits_zero(monkeypatch, capsys):
     captured = capsys.readouterr()
     assert captured.err.strip() == "1 readings"
     assert captured.out.count("\n") == 2  # header + one row
+
+
+# hast-read options for FEAT-001 (FR-018, UC-003, NFR-012)
+
+
+@pytest.fixture
+def aws(monkeypatch):
+    """Mock S3 with a bucket "hast" holding two sites; HAST_BUCKET is unset."""
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    monkeypatch.delenv("AWS_PROFILE", raising=False)
+    monkeypatch.delenv("HAST_BUCKET", raising=False)
+    with mock_aws():
+        boto3.client("s3", region_name="us-east-1").create_bucket(Bucket="hast")
+        store_all(
+            S3Store("hast"),
+            [
+                make(node=3, message=1, time=DAY1),
+                make(node=7, message=5, time=DAY1 + 60),
+                make(node=3, message=3, time=DAY2),
+                make(site="field", node=3, message=1, time=DAY1),
+            ],
+        )
+        yield
+
+
+def csv_rows(text):
+    return [(row["site"], row["node"], row["message"]) for row in csv.DictReader(io.StringIO(text))]
+
+
+def test_hast_read_whole_bucket(aws, capsys):
+    assert read_main(["--bucket", "hast"]) == 0
+    captured = capsys.readouterr()
+    assert csv_rows(captured.out) == [
+        ("field", "3", "1"),
+        ("lab", "3", "1"),
+        ("lab", "7", "5"),
+        ("lab", "3", "3"),
+    ]
+    assert captured.err.strip() == "4 readings"
+
+
+def test_hast_read_bucket_defaults_to_hast_bucket(aws, monkeypatch, capsys):
+    monkeypatch.setenv("HAST_BUCKET", "hast")
+    assert read_main(["--site", "field"]) == 0
+    assert csv_rows(capsys.readouterr().out) == [("field", "3", "1")]
+
+
+def test_hast_read_without_any_bucket_is_a_usage_error(monkeypatch, capsys):
+    monkeypatch.delenv("HAST_BUCKET", raising=False)
+    with pytest.raises(SystemExit) as exit_info:
+        read_main(["--site", "lab"])
+    assert exit_info.value.code == 2
+    assert "HAST_BUCKET" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (
+            ["--site", "lab", "--node", "3", "--node", "7"],
+            [("lab", "3", "1"), ("lab", "7", "5"), ("lab", "3", "3")],
+        ),
+        (["--site", "lab", "--exclude-node", "3"], [("lab", "7", "5")]),
+        (["--site", "lab", "--to", "2026-11-26"], [("lab", "3", "1"), ("lab", "7", "5")]),
+        (["--site", "lab", "--from", "2026-11-27"], [("lab", "3", "3")]),
+        (
+            ["--from", "2026-11-26", "--to", "2026-11-27", "--exclude-node", "7", "--site", "lab"],
+            [("lab", "3", "1"), ("lab", "3", "3")],
+        ),
+    ],
+)
+def test_hast_read_selections(aws, capsys, args, expected):
+    assert read_main(["--bucket", "hast", *args]) == 0
+    assert csv_rows(capsys.readouterr().out) == expected
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--node", "3"],  # node filters need --site
+        ["--exclude-node", "3"],
+        ["--site", "lab", "--node", "3", "--exclude-node", "7"],
+        ["--site", "lab", "--node", "0"],  # IC-005: nodes are 1-15
+        ["--site", "lab", "--node", "16"],
+        ["--site", "lab", "--exclude-node", "x"],
+        ["--from", "26-11-2026"],
+    ],
+)
+def test_hast_read_usage_errors(monkeypatch, args):
+    monkeypatch.setenv("HAST_BUCKET", "hast")
+    with pytest.raises(SystemExit) as exit_info:
+        read_main(args)
+    assert exit_info.value.code == 2
+
+
+def test_hast_read_output_file(aws, tmp_path, capsys):
+    path = tmp_path / "lab.csv"
+    assert read_main(["--bucket", "hast", "--site", "lab", "--output", str(path)]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.strip() == "3 readings"
+    text = path.read_text(encoding="utf-8")
+    assert csv_rows(text) == [("lab", "3", "1"), ("lab", "7", "5"), ("lab", "3", "3")]
+
+
+def test_hast_read_store_error_leaves_no_output_file(aws, tmp_path, capsys):
+    path = tmp_path / "out.csv"
+    assert read_main(["--bucket", "missing", "--output", str(path)]) == 1
+    assert "NoSuchBucket" in capsys.readouterr().err
+    assert not path.exists()
+
+
+def test_hast_read_unwritable_output_is_one_line_error(aws, tmp_path, capsys):
+    path = tmp_path / "no-such-dir" / "out.csv"
+    assert read_main(["--bucket", "hast", "--output", str(path)]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith(f"hast-read: can't write {path}:")
+    assert "Traceback" not in err
 
 
 # Output formats
