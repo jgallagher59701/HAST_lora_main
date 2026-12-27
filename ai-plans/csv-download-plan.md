@@ -270,3 +270,10 @@ Extended `hast-read` (`host/hast_ingest/read_cli.py`):
 Added 18 tests to `host/tests/test_reader.py`, covering usage errors, the env
 fallback, selections, `--output` and the error paths. Host 113 and cloud 20 tests
 pass; ruff is clean.
+
+### 2026-12-26 20:21 MST: Phase 4 steps 1–2 done; live check pending
+
+Updated `host/README.md`: `hast-read` examples matching issue #12, an options table,
+the download-time estimate and the module table. ruff and pytest are clean (host
+113, cloud 20). Step 3, the live check against the real bucket with the
+`hast-reader` profile, still needs the user (AWS credentials and the bucket name).
