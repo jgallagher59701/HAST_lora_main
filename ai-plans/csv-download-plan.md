@@ -245,3 +245,13 @@ baseline was 69 host and 20 cloud tests passing. Added `list_children` to the
 tests in `host/tests/test_store_children.py` (memory and moto agree, plus
 pagination). Host 80 and cloud 20 tests pass; ruff is clean. Step 5 (live IAM check)
 is deferred to Phase 4's live check.
+
+### 2026-12-26 20:20 MST: Phase 2 implemented
+
+Generalized `select_keys` / `find_readings` in `host/hast_ingest/reader.py`:
+`site=None` reads every site, either date bound may be `None` (unbounded), and
+`nodes=` / `exclude_nodes=` sit beside the existing `node=`. Missing parts are
+discovered with `list_children`, so excluded nodes are never listed or fetched.
+Output is sorted by (site, time, node, message). The existing signature and tests
+are unchanged. Added 15 tests to `host/tests/test_reader.py`. Host 95 and cloud 20
+tests pass; ruff is clean.

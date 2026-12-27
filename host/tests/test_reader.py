@@ -141,6 +141,124 @@ def test_invalid_object_is_skipped(populated):
     assert [r.message for r in records] == [1, 2]
 
 
+# FEAT-001: all sites, all dates, several nodes, excluded nodes (FR-018, UC-003)
+
+
+class CountingStore(MemoryStore):
+    """Records every listing and fetch, to show what selection touches."""
+
+    def __init__(self):
+        super().__init__()
+        self.listed = []
+        self.fetched = []
+
+    def list_keys(self, prefix):
+        self.listed.append(prefix)
+        return super().list_keys(prefix)
+
+    def get(self, key):
+        self.fetched.append(key)
+        return super().get(key)
+
+
+@pytest.fixture
+def counting(populated):
+    store = CountingStore()
+    store.objects = dict(populated.objects)
+    return store
+
+
+def ids(records):
+    return [(r.site, r.node, r.message) for r in records]
+
+
+def test_all_sites_and_dates(populated):
+    assert ids(find_readings(populated, None)) == [
+        ("field", 3, 1),
+        ("lab", 3, 1),
+        ("lab", 7, 5),
+        ("lab", 3, 2),
+        ("lab", 3, 3),
+    ]
+
+
+def test_one_site_all_dates(populated):
+    assert [r.message for r in find_readings(populated, "lab")] == [1, 5, 2, 3]
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "messages"),
+    [
+        (date(2026, 11, 27), None, [3]),
+        (None, date(2026, 11, 26), [1, 5, 2]),
+        (date(2026, 11, 26), date(2026, 11, 27), [1, 5, 2, 3]),
+    ],
+)
+def test_open_ended_date_bounds(populated, first, last, messages):
+    assert [r.message for r in find_readings(populated, "lab", first, last)] == messages
+
+
+def test_several_nodes(populated):
+    store_all(populated, [make(node=9, message=1, time=DAY1)])
+    records = find_readings(populated, "lab", nodes={3, 9})
+    assert [(r.node, r.message) for r in records] == [(3, 1), (9, 1), (3, 2), (3, 3)]
+
+
+def test_excluded_nodes(populated):
+    records = find_readings(populated, "lab", exclude_nodes={3})
+    assert [(r.node, r.message) for r in records] == [(7, 5)]
+
+
+def test_excluded_nodes_are_never_listed_or_fetched(counting):
+    find_readings(counting, "lab", exclude_nodes={3})
+    assert counting.listed == ["readings/site=lab/date=2026-11-26/node=07/"]
+    assert all("node=03" not in key for key in counting.fetched)
+
+
+def test_all_sites_lists_objects_only_under_date_prefixes(counting):
+    find_readings(counting, None)
+    assert counting.listed == [
+        "readings/site=field/date=2026-11-26/",
+        "readings/site=lab/date=2026-11-26/",
+        "readings/site=lab/date=2026-11-27/",
+    ]
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"node": 3, "nodes": {7}},
+        {"nodes": {3}, "exclude_nodes": {7}},
+        {"node": 3, "exclude_nodes": {7}},
+    ],
+)
+def test_conflicting_node_filters_are_rejected(populated, kwargs):
+    with pytest.raises(ValueError):
+        find_readings(populated, "lab", **kwargs)
+
+
+def test_empty_store_or_unknown_site_is_empty(populated):
+    assert find_readings(MemoryStore(), None) == []
+    assert find_readings(populated, "nowhere") == []
+    assert find_readings(populated, "lab", exclude_nodes={3, 7}) == []
+
+
+def test_resent_reading_appears_once_across_all_sites(populated):
+    store_all(populated, [make(site="field", node=3, message=1, time=DAY1)] * 3)
+    assert len(find_readings(populated, None)) == 5
+
+
+def test_unexpected_prefixes_are_skipped(populated):
+    for key in [
+        "readings/junk/x.json",
+        "readings/site=lab/date=bogus/node=03/x.json",
+        "readings/site=lab/date=2026-11-26/nodeX/x.json",
+    ]:
+        populated.objects[key] = (b"{}", "application/json")
+    assert len(find_readings(populated, None)) == 5
+    assert [r.node for r in find_readings(populated, "lab", exclude_nodes={3})] == [7]
+
+
 # Same flows through the S3 adapter (moto)
 
 
