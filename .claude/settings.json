@@ -2,7 +2,21 @@
   "permissions": {
     "allow": [
       "Read(./**)",
-      "Edit(./**)"
+      "Edit(./**)",
+      "Bash(mkdir -p ai-docs/*)",
+      "Bash(mkdir -p ai-plans/*)",
+      "Bash(touch ai-docs/*)",
+      "Bash(touch ai-plans/*)",
+      "Bash(rm ai-docs/*)",
+      "Bash(rm ai-plans/*)",
+      "Bash(rm -f ai-docs/*)",
+      "Bash(rm -f ai-plans/*)",
+      "Bash(mv ai-docs/*)",
+      "Bash(mv ai-plans/*)",
+      "Bash(cp ai-docs/*)",
+      "Bash(cp ai-plans/*)",
+      "Bash(gh auth status *)",
+      "Bash(gh issue view *)"
     ]
   }
 }
