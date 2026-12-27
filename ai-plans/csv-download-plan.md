@@ -277,3 +277,19 @@ Updated `host/README.md`: `hast-read` examples matching issue #12, an options ta
 the download-time estimate and the module table. ruff and pytest are clean (host
 113, cloud 20). Step 3, the live check against the real bucket with the
 `hast-reader` profile, still needs the user (AWS credentials and the bucket name).
+
+### 2026-12-27 11:36 MST: Phase 4 live check done by the user; PR opened
+
+**Prompt:**
+
+> All verified with two caveats: the hast-reader user is not configured correctly so
+> I used a different user and the download of `all.csv` took over 8 minutes for 3,700
+> records. We will need tasks to address both of those. Those should be added to the
+> GitHub issues. However, this code works and a PR should be opened.
+
+The user verified the live downloads against the real bucket, using a different AWS
+user because the `hast-reader` credential is misconfigured. So NFR-012's read-only
+path is **not** yet verified live. The whole-bucket download took over 8 minutes for
+3,700 readings (about 130 ms each, about 3 hours per year of hourly data from 10
+nodes). Updated the README estimate to match. Both caveats are to be followed up as
+separate work items; the PR for FEAT-001 has been opened.

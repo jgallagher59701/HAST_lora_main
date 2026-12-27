@@ -109,8 +109,8 @@ Dates are the UTC dates of each reading's `time`. Only the selected site, date a
 node prefixes are listed, and excluded nodes are never fetched.
 
 Each reading is fetched separately, so a whole year of hourly readings from ten
-nodes (about 87,600) takes a while — an estimated 45 minutes to 2.5 hours,
-depending on the connection. For large summaries, the DuckDB route below is faster.
+nodes (about 87,600) takes a while: about 3 hours at the measured rate of roughly
+8 minutes per 3,700 readings. For large summaries, the DuckDB route below is faster.
 
 Other software can read the store directly, because site, date and node are
 `key=value` folders. For a per-day summary with DuckDB:
