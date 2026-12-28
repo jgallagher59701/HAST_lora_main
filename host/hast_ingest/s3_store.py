@@ -51,6 +51,18 @@ class S3Store:
         except BotoCoreError as err:
             raise StoreError(str(err)) from err
 
+    def list_children(self, prefix: str) -> Iterator[str]:
+        """Yield the child prefixes directly under prefix (a Delimiter="/" listing)."""
+        paginator = self.client.get_paginator("list_objects_v2")
+        try:
+            for page in paginator.paginate(Bucket=self.bucket, Prefix=prefix, Delimiter="/"):
+                for item in page.get("CommonPrefixes", []):
+                    yield item["Prefix"]
+        except ClientError as err:
+            raise StoreError(_describe(err)) from err
+        except BotoCoreError as err:
+            raise StoreError(str(err)) from err
+
     def get(self, key: str) -> bytes:
         """Return an object's body; raise KeyError if it does not exist."""
         try:

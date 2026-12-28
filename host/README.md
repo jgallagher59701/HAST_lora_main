@@ -16,7 +16,7 @@ separate and unchanged.
 | `hast_ingest/forwarder.py` | Spool-and-send logic with backoff |
 | `hast_ingest/forward_cli.py` | The `hast-forward` command |
 | `hast_ingest/reader.py` | Selects and reads stored readings by site, date and node (FR-018) |
-| `hast_ingest/read_cli.py` | The `hast-read` command |
+| `hast_ingest/read_cli.py` | The `hast-read` command: downloads readings as CSV (FEAT-001) |
 | `examples/query_duckdb.py` | Queries the store with DuckDB, without any HAST code |
 
 `record`, `naming`, `parser` and `store` use only the standard library, because
@@ -80,13 +80,37 @@ Use the read-only reader credentials from `cloud/scripts/create-reader.sh`,
 stored as an AWS CLI profile:
 
 ```bash
-AWS_PROFILE=hast-reader ../.venv/bin/hast-read --bucket <bucket> --site lab --from 2026-11-26 --to 2026-11-27 --node 3
+export AWS_PROFILE=hast-reader
+export HAST_BUCKET=<bucket>   # the uploader's bucket; or pass --bucket <bucket>
+
+# Everything: every site, every date
+../.venv/bin/hast-read --output all.csv
+
+# One site, all dates, without nodes 5 and 6
+../.venv/bin/hast-read --site lab --exclude-node 5 --exclude-node 6 --output lab.csv
+
+# One site, two days, nodes 3 and 7 only
+../.venv/bin/hast-read --site lab --from 2026-11-26 --to 2026-11-27 --node 3 --node 7
 ```
 
-Output is CSV by default (`--format jsonl` for JSON Lines). The record count goes
-to stderr. Dates are UTC dates of each reading's `time`. `--node` is optional.
-Only the matching date (and node) prefixes are listed, so the store is never
-scanned in full.
+| Option | Default | Meaning |
+|---|---|---|
+| `--bucket NAME` | `$HAST_BUCKET` | Bucket holding the readings; an error if neither is set |
+| `--site NAME` | every site | Only this site |
+| `--from YYYY-MM-DD` | earliest | First UTC date; given alone, only that date |
+| `--to YYYY-MM-DD` | latest | Last UTC date |
+| `--node N` | every node | Only this node (1–15); repeat for several; needs `--site` |
+| `--exclude-node N` | none | Skip this node (1–15); repeat for several; needs `--site`; not with `--node` |
+| `--format csv\|jsonl` | `csv` | CSV with a header row, or JSON Lines |
+| `--output FILE` | standard output | Write here instead; created only after every reading has been read |
+
+Rows are sorted by site, then reading time. The record count goes to stderr.
+Dates are the UTC dates of each reading's `time`. Only the selected site, date and
+node prefixes are listed, and excluded nodes are never fetched.
+
+Each reading is fetched separately, so a whole year of hourly readings from ten
+nodes (about 87,600) takes a while: about 3 hours at the measured rate of roughly
+8 minutes per 3,700 readings. For large summaries, the DuckDB route below is faster.
 
 Other software can read the store directly, because site, date and node are
 `key=value` folders. For a per-day summary with DuckDB:
