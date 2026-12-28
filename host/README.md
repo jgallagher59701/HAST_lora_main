@@ -112,7 +112,9 @@ node prefixes are listed, and excluded nodes are never fetched.
 Each reading is a separate object, and fetching one takes about 130 ms, almost all
 of it network round trip. One at a time, a year of hourly readings from ten nodes
 (about 87,600) would take about 3 hours. `hast-read` therefore fetches 16 readings at
-once by default (TASK-011). The output is identical for any `--workers` value. If
+once by default (TASK-011). Measured on 2026-12-27, that took 37 s for 3,849 readings
+(about 10 ms each, 13 times faster), so a year of data takes about 15 minutes. The
+output is identical for any `--workers` value. If
 downloads are still slow, try `--workers 32`. For large summaries, the DuckDB route
 below is faster.
 

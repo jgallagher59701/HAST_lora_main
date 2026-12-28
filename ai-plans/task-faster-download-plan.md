@@ -153,3 +153,18 @@ Host 126 and cloud 20 tests pass; ruff is clean. In a local simulation with 130 
 per get, 160 readings took 133.5 ms/reading sequentially, 8.4 ms with 16 workers and
 4.2 ms with 32. Not yet verified live: the timed download against the real bucket
 (target: 13 ms/reading or less) and the `cmp` against `--workers 1`.
+
+### 2026-12-27 20:01 MST: Live verification passed (user)
+
+**Prompt:**
+
+> The tests passed: [time .venv/bin/hast-read --output /tmp/all-par.csv → 3849
+> readings, 37.297 total; .venv/bin/hast-read --workers 1 --output /tmp/all-seq.csv &&
+> cmp /tmp/all-par.csv /tmp/all-seq.csv → 3849 readings, no cmp output] update PR
+> #19's title and description
+
+Live whole-bucket download with the default 16 workers: 3,849 readings in 37.3 s,
+about 9.7 ms per reading. That's about 13 times faster than the 130 ms baseline and
+meets the target of 13 ms or less. The parallel and `--workers 1` outputs are
+byte-identical. The README now gives the measured figure, and PR #19's title and
+description were updated. TASK-011 stays In Progress until the user sets Done.
