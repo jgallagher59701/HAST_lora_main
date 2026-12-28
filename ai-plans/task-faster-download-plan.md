@@ -1,7 +1,7 @@
 # Task Plan: Speed up `hast-read` whole-bucket downloads
 
 **Task:** TASK-011
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-27
 
 ## Summary
@@ -168,3 +168,12 @@ about 9.7 ms per reading. That's about 13 times faster than the 130 ms baseline 
 meets the target of 13 ms or less. The parallel and `--workers 1` outputs are
 byte-identical. The README now gives the measured figure, and PR #19's title and
 description were updated. TASK-011 stays In Progress until the user sets Done.
+
+### 2026-12-27 20:07 MST: Done
+
+**Prompt:**
+
+> merged #19, mark TASK-011 done. Close the issue if you can.
+
+The user merged PR #19 and set TASK-011 to Done; this plan's status is now Done too.
+Closed GitHub issue #17 as completed.
