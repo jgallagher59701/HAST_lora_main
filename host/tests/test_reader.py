@@ -8,6 +8,7 @@ import csv
 import io
 import json
 import sys
+import threading
 from datetime import date
 from pathlib import Path
 
@@ -18,10 +19,10 @@ from moto import mock_aws
 from hast_ingest.naming import object_key
 from hast_ingest.read_cli import main as read_main
 from hast_ingest.read_cli import write_records
-from hast_ingest.reader import find_readings, select_keys
+from hast_ingest.reader import find_readings, read_records, select_keys
 from hast_ingest.record import from_dict
 from hast_ingest.s3_store import S3Store
-from hast_ingest.store import MemoryStore
+from hast_ingest.store import MemoryStore, StoreError
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
 import query_duckdb  # noqa: E402
@@ -403,6 +404,9 @@ def test_hast_read_selections(aws, capsys, args, expected):
         ["--site", "lab", "--node", "16"],
         ["--site", "lab", "--exclude-node", "x"],
         ["--from", "26-11-2026"],
+        ["--workers", "0"],  # TASK-011: 1-64
+        ["--workers", "65"],
+        ["--workers", "many"],
     ],
 )
 def test_hast_read_usage_errors(monkeypatch, args):
@@ -435,6 +439,94 @@ def test_hast_read_unwritable_output_is_one_line_error(aws, tmp_path, capsys):
     err = capsys.readouterr().err
     assert err.startswith(f"hast-read: can't write {path}:")
     assert "Traceback" not in err
+
+
+# TASK-011: concurrent fetching gives the same results, faster
+
+
+class BarrierStore(MemoryStore):
+    """A store whose get only returns once `parties` gets are waiting at the same time."""
+
+    def __init__(self, parties, timeout):
+        super().__init__()
+        self.barrier = threading.Barrier(parties, timeout=timeout)
+
+    def get(self, key):
+        self.barrier.wait()
+        return super().get(key)
+
+
+def eight_readings(store):
+    store_all(store, [make(node=n, message=m) for n in (3, 7) for m in (1, 2, 3, 4)])
+    return store
+
+
+def test_parallel_read_matches_sequential(populated):
+    keys = list(select_keys(populated, None))
+    assert list(read_records(populated, keys, workers=8)) == list(read_records(populated, keys))
+    assert find_readings(populated, None, workers=8) == find_readings(populated, None)
+
+
+def test_parallel_read_fetches_concurrently():
+    store = eight_readings(BarrierStore(parties=4, timeout=10))
+    assert len(find_readings(store, "lab", workers=4)) == 8
+
+
+def test_sequential_read_fetches_one_at_a_time():
+    store = eight_readings(BarrierStore(parties=2, timeout=0.2))
+    with pytest.raises(threading.BrokenBarrierError):
+        find_readings(store, "lab", workers=1)
+
+
+def test_parallel_read_skips_invalid_objects(populated):
+    key = "readings/site=lab/date=2026-11-26/node=03/0000000001-9.json"
+    populated.objects[key] = (json.dumps({"schema": 99}).encode(), "application/json")
+    records = find_readings(populated, "lab", nodes={3}, workers=8)
+    assert [r.message for r in records] == [1, 2, 3]
+
+
+def test_parallel_read_store_error_propagates():
+    class FailingStore(MemoryStore):
+        def get(self, key):
+            if key.endswith("-3.json"):
+                raise StoreError("AccessDenied: no")
+            return super().get(key)
+
+    store = eight_readings(FailingStore())
+    with pytest.raises(StoreError):
+        find_readings(store, "lab", workers=8)
+
+
+@pytest.mark.parametrize("workers", [0, -1])
+def test_workers_below_one_is_rejected(populated, workers):
+    with pytest.raises(ValueError):
+        find_readings(populated, "lab", workers=workers)
+
+
+def test_hast_read_parallel_output_matches_sequential(aws, capsys):
+    assert read_main(["--bucket", "hast", "--workers", "1"]) == 0
+    sequential = capsys.readouterr().out
+    assert read_main(["--bucket", "hast", "--workers", "8"]) == 0
+    assert capsys.readouterr().out == sequential
+
+
+def test_hast_read_parallel_store_error_is_one_line(aws, monkeypatch, capsys):
+    def get(self, key):
+        raise StoreError("AccessDenied: no")
+
+    monkeypatch.setattr(S3Store, "get", get)
+    assert read_main(["--bucket", "hast", "--workers", "8"]) == 1
+    err = capsys.readouterr().err
+    assert err == "hast-read: can't read s3://hast: AccessDenied: no\n"
+
+
+def test_s3_store_connection_pool_follows_max_connections(monkeypatch):
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    monkeypatch.delenv("AWS_PROFILE", raising=False)
+    assert S3Store("hast", max_connections=32).client.meta.config.max_pool_connections == 32
+    assert S3Store("hast").client.meta.config.max_pool_connections == 10
 
 
 # Output formats

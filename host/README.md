@@ -103,14 +103,20 @@ export HAST_BUCKET=<bucket>   # the uploader's bucket; or pass --bucket <bucket>
 | `--exclude-node N` | none | Skip this node (1–15); repeat for several; needs `--site`; not with `--node` |
 | `--format csv\|jsonl` | `csv` | CSV with a header row, or JSON Lines |
 | `--output FILE` | standard output | Write here instead; created only after every reading has been read |
+| `--workers N` | 16 | Readings fetched at once (1–64); `1` fetches them one at a time |
 
 Rows are sorted by site, then reading time. The record count goes to stderr.
 Dates are the UTC dates of each reading's `time`. Only the selected site, date and
 node prefixes are listed, and excluded nodes are never fetched.
 
-Each reading is fetched separately, so a whole year of hourly readings from ten
-nodes (about 87,600) takes a while: about 3 hours at the measured rate of roughly
-8 minutes per 3,700 readings. For large summaries, the DuckDB route below is faster.
+Each reading is a separate object, and fetching one takes about 130 ms, almost all
+of it network round trip. One at a time, a year of hourly readings from ten nodes
+(about 87,600) would take about 3 hours. `hast-read` therefore fetches 16 readings at
+once by default (TASK-011). Measured on 2026-12-27, that took 37 s for 3,849 readings
+(about 10 ms each, 13 times faster), so a year of data takes about 15 minutes. The
+output is identical for any `--workers` value. If
+downloads are still slow, try `--workers 32`. For large summaries, the DuckDB route
+below is faster.
 
 Other software can read the store directly, because site, date and node are
 `key=value` folders. For a per-day summary with DuckDB:

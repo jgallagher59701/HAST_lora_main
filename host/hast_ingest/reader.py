@@ -5,13 +5,18 @@ under the prefixes it selects, so it never scans the whole store. When a site, a
 date bound or a node filter is left out, the matching prefixes are discovered with
 child-prefix listings rather than by listing objects. Provider-neutral: works with
 any ObjectStore (IC-010).
+
+Objects can be fetched concurrently (workers > 1) with a thread pool. Each object is
+small, so a download is dominated by per-request latency, which overlapping requests
+hides (TASK-011).
 """
 
 from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 from .naming import ROOT, date_range, prefix
@@ -121,16 +126,50 @@ def select_keys(
                 yield from store.list_keys(node_prefix)
 
 
-def read_records(store: ObjectStore, keys: Iterator[str]) -> Iterator[Record]:
-    """Yield the record stored at each key; skip (and log) objects that fail validation."""
-    for key in keys:
-        if not key.endswith(".json"):
-            continue
-        record, problems = from_dict(json.loads(store.get(key)))
-        if record is None:
-            logger.warning("skipping invalid object %s: %s", key, "; ".join(problems))
-            continue
-        yield record
+def _parse(key: str, body: bytes) -> Record | None:
+    """Return the record in an object's body, or None (logged) if it fails validation."""
+    record, problems = from_dict(json.loads(body))
+    if record is None:
+        logger.warning("skipping invalid object %s: %s", key, "; ".join(problems))
+    return record
+
+
+def read_records(store: ObjectStore, keys: Iterable[str], workers: int = 1) -> Iterator[Record]:
+    """Yield the record stored at each .json key, in key order.
+
+    Objects that fail validation are skipped and logged.
+
+    Args:
+        store: where the readings are stored. With workers > 1, store.get is called
+            from several threads at once, so it must be thread-safe (MemoryStore and
+            S3Store are: both only read shared state, and a boto3 client is
+            thread-safe).
+        keys: object keys to read; keys not ending in ".json" are ignored.
+        workers: how many objects to fetch at once; 1 fetches them one at a time.
+
+    Raises:
+        ValueError: if workers is less than 1.
+        StoreError: if an object can't be fetched. With workers > 1, fetches not yet
+            started are cancelled first.
+    """
+    if workers < 1:
+        raise ValueError(f"workers must be at least 1, got {workers}")
+    json_keys = [key for key in keys if key.endswith(".json")]
+    if workers == 1:
+        for key in json_keys:
+            record = _parse(key, store.get(key))
+            if record is not None:
+                yield record
+        return
+    pool = ThreadPoolExecutor(max_workers=workers)
+    try:
+        # map submits every fetch now and yields results in key order.
+        for key, body in zip(json_keys, pool.map(store.get, json_keys), strict=True):
+            record = _parse(key, body)
+            if record is not None:
+                yield record
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
 
 
 def find_readings(
@@ -142,10 +181,13 @@ def find_readings(
     *,
     nodes: Collection[int] | None = None,
     exclude_nodes: Collection[int] | None = None,
+    workers: int = 1,
 ) -> list[Record]:
     """Return the selected readings ordered by site, then oldest first.
 
-    Arguments are as for select_keys. An empty selection returns an empty list.
+    Selection arguments are as for select_keys; workers is as for read_records. An
+    empty selection returns an empty list.
     """
     keys = select_keys(store, site, first, last, node, nodes=nodes, exclude_nodes=exclude_nodes)
-    return sorted(read_records(store, keys), key=lambda r: (r.site, r.time, r.node, r.message))
+    records = read_records(store, keys, workers)
+    return sorted(records, key=lambda r: (r.site, r.time, r.node, r.message))

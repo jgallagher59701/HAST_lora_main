@@ -497,3 +497,34 @@ is byte-identical (`cmp`) to the 2026-11-30 BUG-002 bench build
 undeclared in `src/print.cc` — also fails with `main`'s unpinned
 `platformio.ini`, so it predates this task (not a maintained target, IC-001).
 Not done: hardware flash (plan step 5, optional).
+
+---
+
+## TASK-011 — Speed up `hast-read` whole-bucket downloads
+
+**Category:** Other (Performance)
+**Status:** In Progress
+**Created:** 2026-12-27
+**Plan:** `ai-plans/task-faster-download-plan.md`
+**Related requirements/constraints:** FR-018 / UC-003: the reader path this speeds up;
+no behavior change. IC-010: concurrency goes in the provider-neutral reader, and only
+the connection-pool size goes in the S3 adapter. No NFR sets a download-time target.
+FEAT-001 (PR #15) added the whole-bucket download this task speeds up, and this task
+depends on it. Raised as GitHub issue #17 at the user's request (TASK entries aren't
+formally linked, per CLAUDE.md).
+
+**Scope:** In:
+1. `host/hast_ingest/reader.py`: fetch readings concurrently, with a thread pool of N
+   workers (default 16). Same records, same order, same skipping of invalid objects.
+2. `host/hast_ingest/read_cli.py`: a `--workers N` option (1 = sequential).
+3. `host/hast_ingest/s3_store.py`: size boto3's connection pool to match the workers.
+4. Tests in `host/tests/`, and the `hast-read` section of `host/README.md`.
+
+Out: merging readings into larger objects (that changes ADR-002's layout and needs its
+own ADR); Athena, DuckDB or any query engine; asyncio; the forwarder and the Lambda;
+caching or incremental downloads.
+
+**Motivation:** FEAT-001's live check (2026-12-27): a whole-bucket download of 3,700
+readings took over 8 minutes (~130 ms per sequential GET), so a year of hourly
+readings from 10 nodes (~87,600) would take ~3 hours. Done when the same download is
+at least 10 times faster (user's target, 2026-12-27).

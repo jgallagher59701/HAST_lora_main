@@ -26,6 +26,8 @@ from .store import StoreError
 
 MIN_NODE = 1
 MAX_NODE = 15  # IC-005: leaf nodes are addressed 1-15
+DEFAULT_WORKERS = 16
+MAX_WORKERS = 64
 
 
 def write_records(records: Iterable[Record], fmt: str, out: TextIO) -> int:
@@ -52,6 +54,17 @@ def node_number(text: str) -> int:
         raise argparse.ArgumentTypeError(f"not a node number: {text!r}") from None
     if not MIN_NODE <= value <= MAX_NODE:
         raise argparse.ArgumentTypeError(f"node must be {MIN_NODE}-{MAX_NODE}, got {value}")
+    return value
+
+
+def worker_count(text: str) -> int:
+    """Parse the number of concurrent fetches, which must be 1-64."""
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {text!r}") from None
+    if not 1 <= value <= MAX_WORKERS:
+        raise argparse.ArgumentTypeError(f"workers must be 1-{MAX_WORKERS}, got {value}")
     return value
 
 
@@ -101,6 +114,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--output", type=Path, metavar="FILE", help="write to this file instead of standard output"
     )
+    parser.add_argument(
+        "--workers",
+        type=worker_count,
+        default=DEFAULT_WORKERS,
+        metavar="N",
+        help=f"readings to fetch at once, 1-{MAX_WORKERS} (default: {DEFAULT_WORKERS})",
+    )
     args = parser.parse_args(argv)
 
     args.bucket = args.bucket or os.environ.get("HAST_BUCKET")
@@ -125,12 +145,13 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         records = find_readings(
-            S3Store(args.bucket),
+            S3Store(args.bucket, max_connections=args.workers),
             args.site,
             args.first,
             args.last,
             nodes=args.nodes,
             exclude_nodes=args.exclude_nodes,
+            workers=args.workers,
         )
     except StoreError as err:
         print(f"hast-read: can't read s3://{args.bucket}: {err}", file=sys.stderr)
