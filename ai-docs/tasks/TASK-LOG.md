@@ -503,7 +503,7 @@ Not done: hardware flash (plan step 5, optional).
 ## TASK-011 — Speed up `hast-read` whole-bucket downloads
 
 **Category:** Other (Performance)
-**Status:** Plan Ready
+**Status:** In Progress
 **Created:** 2026-12-27
 **Plan:** `ai-plans/task-faster-download-plan.md`
 **Related requirements/constraints:** FR-018 / UC-003: the reader path this speeds up;

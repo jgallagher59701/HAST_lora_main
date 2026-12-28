@@ -132,3 +132,24 @@ Logged TASK-011 (Other/Performance; scope: parallel fetch only; target: at least
 times faster) and created GitHub issue #17 with the approved text. Drafted a
 thread-pool plan in the reader, with `--workers` and a matching S3 connection pool.
 Implementation waits for PR #15.
+
+### 2026-12-27 19:23 MST: Implemented; live timing pending
+
+**Prompt:**
+
+> merged #15, start TASK-011
+
+Merged `origin/main` (with #15) into `jhrg/faster-download` rather than rebasing,
+to avoid force-pushing PR #19's branch. Set TASK-011 to In Progress. Implemented:
+- `read_records` / `find_readings` take `workers`; with more than one, a
+  `ThreadPoolExecutor` with `map` keeps key order, and pending fetches are
+  cancelled on error.
+- `S3Store(max_connections=)` sets botocore's connection pool.
+- `hast-read --workers N` (default 16, range 1–64).
+- 13 new tests, including barrier-based proof of concurrency and parallel output
+  identical to sequential; the README is updated.
+
+Host 126 and cloud 20 tests pass; ruff is clean. In a local simulation with 130 ms
+per get, 160 readings took 133.5 ms/reading sequentially, 8.4 ms with 16 workers and
+4.2 ms with 32. Not yet verified live: the timed download against the real bucket
+(target: 13 ms/reading or less) and the `cmp` against `--workers 1`.

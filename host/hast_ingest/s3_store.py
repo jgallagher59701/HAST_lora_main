@@ -6,18 +6,41 @@ from collections.abc import Iterator
 from typing import Any
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .store import PutResult, StoreError
 
 
 class S3Store:
-    """ObjectStore backed by one S3 bucket."""
+    """ObjectStore backed by one S3 bucket.
 
-    def __init__(self, bucket: str, client: Any | None = None) -> None:
+    Safe to share between threads: every method only uses the boto3 client, which is
+    thread-safe.
+    """
+
+    def __init__(
+        self, bucket: str, client: Any | None = None, max_connections: int | None = None
+    ) -> None:
+        """Use the given client, or create one from the standard AWS credential chain.
+
+        Args:
+            bucket: the bucket holding the readings.
+            client: an S3 client to use instead of creating one (tests pass moto's).
+            max_connections: size of a created client's HTTP connection pool; set it
+                to the number of threads that will call this store at once. None
+                keeps botocore's default (10).
+
+        Raises:
+            StoreError: if a client can't be created (e.g. an unknown AWS_PROFILE).
+        """
         self.bucket = bucket
+        if client is not None:
+            self.client = client
+            return
+        config = Config(max_pool_connections=max_connections) if max_connections else None
         try:
-            self.client = client if client is not None else boto3.client("s3")
+            self.client = boto3.client("s3", config=config)
         except BotoCoreError as err:  # e.g. AWS_PROFILE names a profile that doesn't exist
             raise StoreError(str(err)) from err
 
