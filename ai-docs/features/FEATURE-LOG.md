@@ -46,7 +46,7 @@ link sent to their registered email address.
 
 ## FEAT-001 — CSV download of uploaded readings
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-26
 **Requirements:** FR-018, UC-003, NFR-012
 **Constraints:** IC-010 — the issue suggests AWS Athena, an AWS-only query service;
@@ -64,6 +64,7 @@ FR; they're treated as details of FR-018 / UC-003.
 **Status history:**
 - 2026-12-26 — logged as `Planned`
 - 2026-12-26 — `Planned` → `In Progress`
+- 2026-12-27 — `In Progress` → `Done`
 
 ---
 
