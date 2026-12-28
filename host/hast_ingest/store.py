@@ -39,6 +39,15 @@ class ObjectStore(Protocol):
         """Return an object's body; raise KeyError if it does not exist."""
         ...
 
+    def list_children(self, prefix: str) -> Iterator[str]:
+        """Yield each distinct child "folder" directly under prefix, in lexical order.
+
+        A child is prefix plus the next path segment and its trailing "/", e.g.
+        "readings/site=lab/" under "readings/". Keys with no further "/" after prefix
+        are not children. Every web object store offers this as a delimiter listing.
+        """
+        ...
+
 
 class MemoryStore:
     """In-memory ObjectStore for tests and local runs."""
@@ -60,3 +69,13 @@ class MemoryStore:
     def get(self, key: str) -> bytes:
         """Return an object's body."""
         return self.objects[key][0]
+
+    def list_children(self, prefix: str) -> Iterator[str]:
+        """Yield the distinct child prefixes directly under prefix, in lexical order."""
+        children = set()
+        for key in self.objects:
+            if key.startswith(prefix):
+                rest = key[len(prefix) :]
+                if "/" in rest:
+                    children.add(prefix + rest.split("/", 1)[0] + "/")
+        yield from sorted(children)

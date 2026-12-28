@@ -1,23 +1,31 @@
-"""hast-read: list and read stored readings by site, date and node (FR-018, UC-003).
+"""hast-read: download stored readings as CSV, by site, date and node (FR-018, UC-003).
 
 Uses the standard AWS credential chain; run it with the read-only reader credentials,
-e.g. AWS_PROFILE=hast-reader. Example:
+e.g. AWS_PROFILE=hast-reader. The bucket defaults to $HAST_BUCKET, the variable the
+cloud scripts use for the uploader's bucket. Examples:
 
-    hast-read --bucket my-bucket --site lab --from 2026-11-26 --to 2026-11-27 --node 3
+    hast-read --output all.csv                       # every site, every date
+    hast-read --site lab --from 2026-11-26 --to 2026-11-27 --node 3 --node 7
+    hast-read --bucket my-bucket --site lab --exclude-node 5 --output lab.csv
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import os
 import sys
 from collections.abc import Iterable
 from datetime import date
+from pathlib import Path
 from typing import TextIO
 
 from .reader import find_readings
 from .record import FIELDS, Record
 from .store import StoreError
+
+MIN_NODE = 1
+MAX_NODE = 15  # IC-005: leaf nodes are addressed 1-15
 
 
 def write_records(records: Iterable[Record], fmt: str, out: TextIO) -> int:
@@ -36,42 +44,107 @@ def write_records(records: Iterable[Record], fmt: str, out: TextIO) -> int:
     return count
 
 
+def node_number(text: str) -> int:
+    """Parse a leaf node number, which must be 1-15 (IC-005)."""
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a node number: {text!r}") from None
+    if not MIN_NODE <= value <= MAX_NODE:
+        raise argparse.ArgumentTypeError(f"node must be {MIN_NODE}-{MAX_NODE}, got {value}")
+    return value
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Parse command-line arguments."""
+    """Parse and check command-line arguments; exit with status 2 on a usage error.
+
+    On return, args.bucket is set (from --bucket or $HAST_BUCKET), and args.first and
+    args.last are the date bounds to read (None means unbounded).
+    """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--bucket", required=True, help="bucket holding the readings")
-    parser.add_argument("--site", required=True, help="site identifier")
+    parser.add_argument(
+        "--bucket", metavar="NAME", help="bucket holding the readings (default: $HAST_BUCKET)"
+    )
+    parser.add_argument("--site", metavar="NAME", help="only this site (default: every site)")
     parser.add_argument(
         "--from",
         dest="first",
-        required=True,
+        metavar="YYYY-MM-DD",
         type=date.fromisoformat,
-        help="first UTC date, YYYY-MM-DD",
+        help="first UTC date, YYYY-MM-DD (default: earliest; alone: only that date)",
     )
     parser.add_argument(
         "--to",
         dest="last",
+        metavar="YYYY-MM-DD",
         type=date.fromisoformat,
-        help="last UTC date, YYYY-MM-DD (default: same as --from)",
+        help="last UTC date, YYYY-MM-DD (default: latest, or --from if given)",
     )
-    parser.add_argument("--node", type=int, help="only this leaf node (1-15)")
+    nodes = parser.add_mutually_exclusive_group()
+    nodes.add_argument(
+        "--node",
+        dest="nodes",
+        metavar="N",
+        action="append",
+        type=node_number,
+        help="only this leaf node (1-15); repeat for several; needs --site",
+    )
+    nodes.add_argument(
+        "--exclude-node",
+        dest="exclude_nodes",
+        metavar="N",
+        action="append",
+        type=node_number,
+        help="skip this leaf node (1-15); repeat for several; needs --site",
+    )
     parser.add_argument("--format", choices=("csv", "jsonl"), default="csv")
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--output", type=Path, metavar="FILE", help="write to this file instead of standard output"
+    )
+    args = parser.parse_args(argv)
+
+    args.bucket = args.bucket or os.environ.get("HAST_BUCKET")
+    if not args.bucket:
+        parser.error("no bucket: give --bucket or set HAST_BUCKET")
+    if (args.nodes or args.exclude_nodes) and args.site is None:
+        parser.error("--node and --exclude-node need --site")
+    if args.first is not None and args.last is None:
+        args.last = args.first  # --from alone keeps its original meaning: that date only
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Entry point for the hast-read command; returns the exit status (1 on a store error)."""
+    """Entry point for the hast-read command; returns the exit status.
+
+    Returns 0 on success and 1 if the store can't be read or the output file can't be
+    written. The output file is created only after every reading has been read, so a
+    store error never leaves an empty or partial file.
+    """
     args = parse_args(argv)
     from .s3_store import S3Store  # provider adapter, loaded only when actually reading
 
     try:
         records = find_readings(
-            S3Store(args.bucket), args.site, args.first, args.last or args.first, args.node
+            S3Store(args.bucket),
+            args.site,
+            args.first,
+            args.last,
+            nodes=args.nodes,
+            exclude_nodes=args.exclude_nodes,
         )
-        count = write_records(records, args.format, sys.stdout)
     except StoreError as err:
         print(f"hast-read: can't read s3://{args.bucket}: {err}", file=sys.stderr)
         return 1
+
+    if args.output is None:
+        count = write_records(records, args.format, sys.stdout)
+    else:
+        try:
+            with args.output.open("w", encoding="utf-8", newline="") as out:
+                count = write_records(records, args.format, out)
+        except OSError as err:
+            print(f"hast-read: can't write {args.output}: {err}", file=sys.stderr)
+            return 1
     print(f"{count} readings", file=sys.stderr)
     return 0
 
