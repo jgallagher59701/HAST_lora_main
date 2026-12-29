@@ -534,7 +534,7 @@ at least 10 times faster (user's target, 2026-12-27).
 ## TASK-012 — Write a guide to querying the stored readings
 
 **Category:** Documentation
-**Status:** Plan Ready
+**Status:** In Progress
 **Created:** 2026-12-28
 **Plan:** `ai-plans/task-query-docs-plan.md`
 **Related requirements/constraints:** FR-018 / UC-003: the reader path the guide

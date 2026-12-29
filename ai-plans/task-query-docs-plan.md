@@ -1,7 +1,7 @@
 # Task Plan: Write a guide to querying the stored readings
 
 **Task:** TASK-012
-**Status:** Draft
+**Status:** In Progress
 **Created:** 2026-12-28
 
 ## Summary
@@ -105,3 +105,21 @@ Read issue #14, the task log, the existing reader docs and ADR-001/ADR-002. User
 chose: category Documentation; `docs/querying-readings.md`; cover `hast-read`, DuckDB
 SQL, and the record format and key layout (not `aws s3 sync`); branch
 `jhrg/query-docs`. Logged TASK-012 and drafted this plan.
+
+### 2026-12-28 21:19 MST — Implemented; waiting on review
+
+**Prompt:**
+
+> implement TASK-012, commit when done
+
+Wrote `docs/querying-readings.md` (access, `hast-read`, DuckDB, record fields and
+key layout) and linked it from `README.md`, `host/README.md` and `cloud/README.md`.
+Verified against a 48-object local copy of the layout built with `hast_ingest`:
+every SQL block in the guide, extracted from the file, runs on DuckDB 2.0.1;
+`query_duckdb.py` runs on it too; the field table equals `record.FIELDS`; every
+`hast-read` option used is in `--help`; every relative link and anchor resolves.
+Host 126 and cloud 27 tests pass. Deviations: DuckDB is in `host[dev]`, not
+`host[read]`, so the guide installs it with `pip install duckdb==2.0.1`; the DuckDB
+command-line program isn't installed here, so the SQL was run through the Python
+API only. Not checked: the S3 setup lines (`INSTALL`, `CREATE SECRET`) against the
+live bucket; that's the optional user check. Task set to `In Progress`.
