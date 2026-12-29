@@ -329,7 +329,7 @@ indirectly where the stock core doesn't. Unconfirmed.
 ## BUG-004 — `hast-reader` credential can't read the readings bucket
 
 **Severity:** Medium
-**Status:** Fix Planned
+**Status:** Fixed
 **Reported:** 2026-12-27
 **Related requirements:** NFR-012 (readers can only read): the read-only path
 can't be used or verified. UC-003 (downstream software reads uploaded readings)
