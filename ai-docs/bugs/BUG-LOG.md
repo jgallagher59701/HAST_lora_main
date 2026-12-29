@@ -323,3 +323,42 @@ just `<Arduino.h>` and no `<stdarg.h>` / `<cstdarg>`; the `zeroUSB` board builds
 against `framework-arduino-samd` while the Feather uses
 `framework-arduino-samd-adafruit`, so the Adafruit core may pull in `<stdarg.h>`
 indirectly where the stock core doesn't. Unconfirmed.
+
+---
+
+## BUG-004 — `hast-reader` credential can't read the readings bucket
+
+**Severity:** Medium
+**Status:** Fix Planned
+**Reported:** 2026-12-27
+**Related requirements:** NFR-012 (readers can only read): the read-only path
+can't be used or verified. UC-003 (downstream software reads uploaded readings)
+precondition: "the consumer holds a read-only credential".
+**Fix plan:** `ai-plans/bugfix-reader-credential-plan.md`
+**GitHub:** jgallagher59701/HAST_lora_main#16
+
+**Reproduction steps:**
+1. On the dev Mac, set `AWS_PROFILE=hast-reader` and `HAST_BUCKET` to the readings
+   bucket.
+2. Run `.venv/bin/hast-read --output all.csv` (or
+   `cloud/scripts/check-reader-access.sh`).
+3. Run `aws sts get-caller-identity --profile hast-reader`.
+
+**Expected behavior:** The profile authenticates as the `hast-reader` IAM user in the
+bucket's AWS account, and `hast-read` downloads the readings with read-only access.
+
+**Actual behavior:** `hast-read` can't read the bucket with this profile. During
+FEAT-001 verification (2026-12-27), the user had to use another AWS user, so the
+read-only path is unverified. Step 3 shows that the profile authenticates as IAM user
+`jhrg` in a *different* AWS account (ending …4135), not the bucket's account (ending
+…1417).
+
+**Root cause:** Local configuration, not repo code or IAM. The `[hast-reader]` profile
+in `~/.aws/credentials` holds access key …ATGB. That key belongs to an IAM user in
+another AWS account. In the bucket's account, user `hast-reader` exists (created
+2026-11-28) with inline policy `hast-read-only` and one active key, …SZKQ, which isn't
+the key in the profile. The S3 ingest plan recorded `hast-read` working with this
+profile on 2026-11-28, so the profile was overwritten later; when and how is unknown.
+Contributing gap in the repo: `cloud/scripts/check-reader-access.sh` never checks
+which identity it runs as, so a wrong profile gives misleading list/get failures
+instead of "wrong user".

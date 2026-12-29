@@ -77,7 +77,13 @@ idle sleep lost 6 readings this way.
 ## Reading stored readings (`hast-read`)
 
 Use the read-only reader credentials from `cloud/scripts/create-reader.sh`,
-stored as an AWS CLI profile:
+stored as an AWS CLI profile with `aws configure --profile hast-reader`. Check
+that the profile really is the reader before using it (BUG-004). The ARN this
+prints must end in `:user/hast-reader`:
+
+```bash
+aws sts get-caller-identity --profile hast-reader
+```
 
 ```bash
 export AWS_PROFILE=hast-reader
