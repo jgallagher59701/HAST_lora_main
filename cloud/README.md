@@ -60,7 +60,7 @@ Run them in this order. Each script can be run again safely.
 | `set-token.sh` | Sets or rotates the shared secret in the function's environment and prints it | Run again to rotate |
 | `smoke-test.sh` | Posts one test record under `site=smoketest`: expects 201, then 200, then 401 for a wrong token | Object stays (write-only role) |
 | `create-reader.sh` | Read-only IAM user and access key for consumers | `teardown.sh --reader` |
-| `check-reader-access.sh` | Run with the reader's credentials: confirms it can list and get, can't add or delete, and anonymous reads fail (NFR-012) | Changes nothing if the checks pass |
+| `check-reader-access.sh` | Run with the reader's credentials: stops unless they are the reader user, then confirms it can list and get, can't add or delete, and anonymous reads fail (NFR-012) | Changes nothing if the checks pass |
 | `teardown.sh` | Deletes the function, its URL and role; with `--reader`, also the reader user | — |
 
 Example:
@@ -80,6 +80,27 @@ cloud/scripts/set-token.sh
 ```bash
 HAST_URL=<endpoint printed by deploy> HAST_TOKEN=<token printed by set-token> cloud/scripts/smoke-test.sh
 ```
+
+To set up a reader, run `create-reader.sh` and store the key it prints in a
+profile. Then check the profile: the ARN must end in `:user/hast-reader` (or
+your `HAST_READER_USER`), in the bucket's account. A profile holding some other
+key is easy to miss, because many commands still work (BUG-004).
+
+```bash
+aws configure --profile hast-reader
+```
+
+```bash
+aws sts get-caller-identity --profile hast-reader
+```
+
+```bash
+AWS_PROFILE=hast-reader cloud/scripts/check-reader-access.sh
+```
+
+`check-reader-access.sh` makes the same identity check, and stops before the
+other checks if it fails. Set `HAST_ACCOUNT_ID` to also require the bucket's
+account.
 
 ### Things to verify on the first real deploy
 

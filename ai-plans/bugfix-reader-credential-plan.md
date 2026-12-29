@@ -110,3 +110,21 @@ the user approved. Read-only AWS checks traced the cause to the local `hast-read
 profile holding a key from another AWS account; the IAM user, policy and key are
 intact. Drafted the fix: rotate and restore the key (user), add an identity check to
 `check-reader-access.sh` with a stubbed-`aws` regression test, and update the docs.
+
+### 2026-12-28 19:00 MST — Fix steps 1–3 done; live verification left
+
+**Prompt:**
+
+> Ok, steps 1 and 2 done, three skipped.
+
+Fix step 1 (user): the user restored the `hast-reader` profile with the existing
+…SZKQ key, so no rotation and no old key to delete. Merged `origin/main` into the
+branch (FEAT-001 and TASK-011 had landed). Step 2: `check-reader-access.sh` now
+calls `sts get-caller-identity` first and stops, before any S3 call, unless the ARN
+ends in `:user/${HAST_READER_USER:-hast-reader}`; `HAST_ACCOUNT_ID` adds an opt-in
+account check. Added `cloud/tests/test_check_reader_access.py` (7 tests, stub `aws`
+on `PATH`, no real AWS): 5 failed before the change (the `user/jhrg` case passed
+every check with exit 0) and all pass after. Step 3: reader setup in
+`host/README.md` and `cloud/README.md` now includes the `get-caller-identity`
+check. Host 126 and cloud 27 tests pass; ruff clean. Left: the user's live run of
+`check-reader-access.sh` and `hast-read` with `AWS_PROFILE=hast-reader`.
