@@ -128,3 +128,14 @@ every check with exit 0) and all pass after. Step 3: reader setup in
 `host/README.md` and `cloud/README.md` now includes the `get-caller-identity`
 check. Host 126 and cloud 27 tests pass; ruff clean. Left: the user's live run of
 `check-reader-access.sh` and `hast-read` with `AWS_PROFILE=hast-reader`.
+
+### 2026-12-28 19:56 MST — BUG-004 marked Fixed
+
+**Prompt:**
+
+> merged #18, mark BUG-004 fixed
+
+(Followed by "OK, it's merged now, go ahead" once PR #18 showed as merged.) PR #18,
+with the identity check, regression test and docs, is merged into `main`. At the
+user's word, set BUG-004 to `Fixed` in `ai-docs/bugs/BUG-LOG.md`, on branch
+`jhrg/bug-004-fixed`. Issue #16 closed with the user's approval.
