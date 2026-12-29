@@ -44,6 +44,30 @@ link sent to their registered email address.
 
 ---
 
+## FEAT-001 — CSV download of uploaded readings
+
+**Status:** Done
+**Created:** 2026-12-26
+**Requirements:** FR-018, UC-003, NFR-012
+**Constraints:** IC-010 — the issue suggests AWS Athena, an AWS-only query service;
+any use of it must sit behind a replaceable adapter or be dropped (resolve when planning)
+**Plan:** `ai-plans/csv-download-plan.md`
+**Origin:** https://github.com/jgallagher59701/HAST_lora_main/issues/12
+**GitHub:** jgallagher59701/HAST_lora_main#12
+
+**Summary:** A host-side Python tool downloads readings stored in the cloud object
+store as CSV, from a bucket named by an optional argument (defaulting to the
+uploader's bucket), optionally limited to one site and, within a site, to included
+or excluded node numbers. Note: CSV output and node exclusion aren't stated by any
+FR; they're treated as details of FR-018 / UC-003.
+
+**Status history:**
+- 2026-12-26 — logged as `Planned`
+- 2026-12-26 — `Planned` → `In Progress`
+- 2026-12-27 — `In Progress` → `Done`
+
+---
+
 <!-- Add new features via /new-feature, and change status via /features — keep the
      section format: metadata lines, then Summary, then Status history (append-only,
      oldest first). Requirements must list real FR/NFR/UC IDs; a feature with none
