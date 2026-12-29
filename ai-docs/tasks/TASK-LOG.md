@@ -528,3 +528,32 @@ caching or incremental downloads.
 readings took over 8 minutes (~130 ms per sequential GET), so a year of hourly
 readings from 10 nodes (~87,600) would take ~3 hours. Done when the same download is
 at least 10 times faster (user's target, 2026-12-27).
+
+---
+
+## TASK-012 — Write a guide to querying the stored readings
+
+**Category:** Documentation
+**Status:** Plan Ready
+**Created:** 2026-12-28
+**Plan:** `ai-plans/task-query-docs-plan.md`
+**Related requirements/constraints:** FR-018 / UC-003: the reader path the guide
+documents. NFR-012: readers use the read-only reader credential. IC-010: the guide
+presents S3 as the current store, not the only one; the layout works on any object
+store. ADR-001 (record fields) and ADR-002 (key layout) are what the guide explains.
+From GitHub issue #14 (TASK entries aren't formally linked, per CLAUDE.md).
+
+**Scope:** In:
+1. New `docs/querying-readings.md` covering: getting reader access; `hast-read` to
+   CSV/JSON Lines; DuckDB SQL directly against the store; the record fields and units
+   (ADR-001) and the `readings/site=/date=/node=` key layout (ADR-002).
+2. Links to it from `README.md`, `host/README.md` and `cloud/README.md`.
+
+Out: Athena or any other query service (dropped in FEAT-001); `aws s3 sync` and other
+copy-then-query routes; pandas or other libraries; changes to `hast-read`,
+`query_duckdb.py` or any other code; moving the existing `hast-read` section out of
+`host/README.md`.
+
+**Motivation:** Issue #14 asks for a short document on how to query the S3 store.
+The material is spread across `host/README.md`, `host/examples/query_duckdb.py` and
+the ADRs; someone who only wants the data has no single place to start.
