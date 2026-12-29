@@ -49,8 +49,9 @@ link sent to their registered email address.
 **Status:** Done
 **Created:** 2026-12-26
 **Requirements:** FR-018, UC-003, NFR-012
-**Constraints:** IC-010 — the issue suggests AWS Athena, an AWS-only query service;
-any use of it must sit behind a replaceable adapter or be dropped (resolve when planning)
+**Constraints:** IC-010 — the issue suggested AWS Athena, an AWS-only query service;
+dropped during planning (2026-12-26). `hast-read` uses only the provider-neutral
+`ObjectStore`, and boto3 stays in the S3 adapter
 **Plan:** `ai-plans/csv-download-plan.md`
 **Origin:** https://github.com/jgallagher59701/HAST_lora_main/issues/12
 **GitHub:** jgallagher59701/HAST_lora_main#12
