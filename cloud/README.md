@@ -102,6 +102,9 @@ AWS_PROFILE=hast-reader cloud/scripts/check-reader-access.sh
 other checks if it fails. Set `HAST_ACCOUNT_ID` to also require the bucket's
 account.
 
+Readers then download or query the data as described in
+[docs/querying-readings.md](../docs/querying-readings.md).
+
 ### Things to verify on the first real deploy
 
 These can't be checked against moto:

@@ -47,6 +47,9 @@ Since the main node will be in the field, the USB link to a separate computer
 will likely be replaced with an LTE or Satellite modem than can push to the 
 Lambda function (or the equivalent).
 
+To get the uploaded readings back, as a CSV file or with SQL, see
+[docs/querying-readings.md](docs/querying-readings.md).
+
 ### Message types
 
 | Type | Handled? | Logged to SD | Shown on TFT |

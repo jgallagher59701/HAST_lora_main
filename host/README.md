@@ -76,6 +76,9 @@ idle sleep lost 6 readings this way.
 
 ## Reading stored readings (`hast-read`)
 
+For a short guide to every way of getting the data, including DuckDB SQL and the
+record fields, see [docs/querying-readings.md](../docs/querying-readings.md).
+
 Use the read-only reader credentials from `cloud/scripts/create-reader.sh`,
 stored as an AWS CLI profile with `aws configure --profile hast-reader`. Check
 that the profile really is the reader before using it (BUG-004). The ARN this
