@@ -1,7 +1,7 @@
 # Task Plan: Write a guide to querying the stored readings
 
 **Task:** TASK-012
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-28
 
 ## Summary
@@ -123,3 +123,13 @@ Host 126 and cloud 27 tests pass. Deviations: DuckDB is in `host[dev]`, not
 command-line program isn't installed here, so the SQL was run through the Python
 API only. Not checked: the S3 setup lines (`INSTALL`, `CREATE SECRET`) against the
 live bucket; that's the optional user check. Task set to `In Progress`.
+
+### 2026-12-29 19:09 MST — Marked Done
+
+**Prompt:**
+
+> merged #24, mark TASK-012 done and close #14
+
+PR #24 (the guide and README links) is merged. At the user's word, set TASK-012 and
+this plan to `Done`, on branch `jhrg/task-012-done`. Closed issue #14 as completed,
+with the comment the user approved.
